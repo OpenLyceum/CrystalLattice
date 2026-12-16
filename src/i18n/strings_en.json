@@ -183,6 +183,9 @@
         "snapTo": "Snap the lattice to a chosen Bravais type",
         "handleA1": "Tip of the first primitive vector; drag to change its length",
         "handleA2": "Tip of the second primitive vector; drag to change its length and the angle"
+      },
+      "responses": {
+        "latticeTypeChanged": "Lattice type is now {{type}}, coordination number {{coordination}}."
       }
     },
     "cubicSystems": {
@@ -201,6 +204,10 @@
         "showSharing": "Show what fraction of each atom belongs to this cell",
         "cellRotation": "Cubic unit cell; drag or use arrow keys to rotate it",
         "elementSelector": "Choose a real cubic metal to compare against"
+      },
+      "responses": {
+        "structureChanged": "Structure changed to {{structure}}, {{atoms}} atoms per cell, packing factor {{apf}}.",
+        "snappedToTouching": "Atomic radius snapped to touching at {{radius}} nanometres, packing factor {{apf}}."
       }
     },
     "closePacking": {
@@ -217,6 +224,9 @@
         "stackRotation": "Stack of close-packed layers; drag or use arrow keys to rotate it",
         "showLabels": "Label each layer with its position A, B or C",
         "idealRatio": "Set the axial ratio to the ideal hard-sphere value"
+      },
+      "responses": {
+        "stackingChanged": "Stacking sequence {{sequence}}, {{type}}, packing fraction {{packing}}."
       }
     },
     "millerIndices": {
@@ -236,6 +246,10 @@
         "showFamily": "Show every plane equivalent to this one under cubic symmetry",
         "cellRotation": "Cubic unit cell; drag or use arrow keys to rotate it",
         "directionHandle": "Tip of the direction vector; drag to change it"
+      },
+      "responses": {
+        "planeChanged": "Plane {{plane}}, family {{family}} with {{count}} members.",
+        "directionChanged": "Direction {{direction}}, family {{family}} with {{count}} members."
       }
     },
     "aperiodicOrder": {
@@ -261,6 +275,10 @@
         "illegalSlot": "Forbidden slot; the shapes fit but the matching rules do not allow this corner",
         "undoPlacement": "Take back the tile placed most recently",
         "clearPlacements": "Clear every hand-placed tile and start again from one"
+      },
+      "responses": {
+        "tilingUpdated": "Tiling updated: {{symmetry}}-fold diffraction symmetry, {{peaks}} Bragg peaks.",
+        "tilePlaced": "{{placed}} tiles placed, {{legal}} legal slots remaining."
       },
       "currentDetailsPlacement": "You have placed {{tiles}} tiles by hand: {{thick}} thick and {{thin}} thin. There are {{legal}} legal slots and {{forbidden}} forbidden ones on the board."
     }

@@ -12,12 +12,14 @@
  * are on screen at once.
  */
 
-import { DerivedProperty, StringProperty, type TReadOnlyProperty } from "scenerystack/axon";
+import { DerivedProperty, Multilink, StringProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
+import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, Rectangle, RichText, Text, VBox } from "scenerystack/scenery";
 import { PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import {
   CONTROL_COLUMN_SPACING,
@@ -434,6 +436,51 @@ export class AperiodicOrderScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const tilingUtterance = new Utterance();
+    const tilingMultilink = Multilink.lazyMultilink(
+      [model.modeProperty, model.inflationStepsProperty, model.hatStepsProperty],
+      (mode) => {
+        if (mode === TilingMode.PLACEMENT) {
+          return;
+        }
+        tilingUtterance.alert = StringUtils.fillIn(a11y.responses.tilingUpdatedStringProperty.value, {
+          symmetry: model.symmetryOrderProperty.value,
+          peaks: model.peakCountProperty.value,
+        });
+        this.addAccessibleContextResponse(tilingUtterance);
+      },
+    );
+
+    const placementUtterance = new Utterance();
+    const onPlacedChange = () => {
+      if (model.modeProperty.value !== TilingMode.PLACEMENT) {
+        return;
+      }
+      placementUtterance.alert = StringUtils.fillIn(a11y.responses.tilePlacedStringProperty.value, {
+        placed: model.placedRhombiProperty.value.length,
+        legal: model.legalSlotCountProperty.value,
+      });
+      this.addAccessibleContextResponse(placementUtterance);
+    };
+    model.placedRhombiProperty.lazyLink(onPlacedChange);
+
+    const onRefusedChange = (refused: boolean) => {
+      if (refused) {
+        placementUtterance.alert = screenStrings.illegalPlacementStringProperty.value;
+        this.addAccessibleContextResponse(placementUtterance);
+      }
+    };
+    model.placementRefusedProperty.lazyLink(onRefusedChange);
+
+    this.addDisposable({
+      dispose: () => {
+        tilingMultilink.dispose();
+        model.placedRhombiProperty.unlink(onPlacedChange);
+        model.placementRefusedProperty.unlink(onRefusedChange);
+      },
+    });
   }
 
   /** No view-side state beyond what the model drives. */

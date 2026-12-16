@@ -183,6 +183,9 @@
         "snapTo": "Ajustar la red a un tipo de Bravais elegido",
         "handleA1": "Punta del primer vector primitivo; arrastra para cambiar su longitud",
         "handleA2": "Punta del segundo vector primitivo; arrastra para cambiar su longitud y el ángulo"
+      },
+      "responses": {
+        "latticeTypeChanged": "El tipo de red es ahora {{type}}, número de coordinación {{coordination}}."
       }
     },
     "cubicSystems": {
@@ -201,6 +204,10 @@
         "showSharing": "Mostrar qué fracción de cada átomo pertenece a esta celda",
         "cellRotation": "Celda unidad cúbica; arrastra o usa las flechas para rotarla",
         "elementSelector": "Elegir un metal cúbico real con el que comparar"
+      },
+      "responses": {
+        "structureChanged": "Estructura cambiada a {{structure}}, {{atoms}} átomos por celda, factor de empaquetamiento {{apf}}.",
+        "snappedToTouching": "Radio atómico ajustado al contacto en {{radius}} nanómetros, factor de empaquetamiento {{apf}}."
       }
     },
     "closePacking": {
@@ -217,6 +224,9 @@
         "stackRotation": "Pila de capas compactas; arrastra o usa las flechas para rotarla",
         "showLabels": "Etiquetar cada capa con su posición A, B o C",
         "idealRatio": "Fijar la relación axial al valor ideal de esferas rígidas"
+      },
+      "responses": {
+        "stackingChanged": "Secuencia de apilamiento {{sequence}}, {{type}}, fracción de empaquetamiento {{packing}}."
       }
     },
     "millerIndices": {
@@ -236,6 +246,10 @@
         "showFamily": "Mostrar todos los planos equivalentes a este bajo simetría cúbica",
         "cellRotation": "Celda unidad cúbica; arrastra o usa las flechas para rotarla",
         "directionHandle": "Punta del vector de dirección; arrastra para cambiarlo"
+      },
+      "responses": {
+        "planeChanged": "Plano {{plane}}, familia {{family}} con {{count}} miembros.",
+        "directionChanged": "Dirección {{direction}}, familia {{family}} con {{count}} miembros."
       }
     },
     "aperiodicOrder": {
@@ -261,6 +275,10 @@
         "illegalSlot": "Hueco prohibido; las formas encajan pero las reglas de emparejamiento no permiten esta esquina",
         "undoPlacement": "Retirar la última tesela colocada",
         "clearPlacements": "Retirar todas las teselas colocadas a mano y empezar de nuevo con una"
+      },
+      "responses": {
+        "tilingUpdated": "Teselado actualizado: simetría de difracción de orden {{symmetry}}, {{peaks}} picos de Bragg.",
+        "tilePlaced": "{{placed}} teselas colocadas, {{legal}} huecos válidos restantes."
       },
       "currentDetailsPlacement": "Has colocado {{tiles}} teselas a mano: {{thick}} gruesas y {{thin}} delgadas. En el tablero hay {{legal}} huecos válidos y {{forbidden}} prohibidos."
     }

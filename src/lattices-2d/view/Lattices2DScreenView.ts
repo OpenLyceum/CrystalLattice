@@ -14,9 +14,11 @@ import { DerivedProperty, PatternStringProperty } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
+import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, Rectangle, VBox } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import {
   CONTROL_COLUMN_SPACING,
@@ -183,11 +185,12 @@ export class Lattices2DScreenView extends ScreenView {
     );
 
     // ── Live quantities ───────────────────────────────────────────────────────
+    const latticeTypeNameProperty = latticeTypeStringProperty(model.latticeTypeProperty);
     const quantitiesPanel = new DerivedQuantitiesPanel(
       [
         {
           label: screenStrings.latticeTypeStringProperty,
-          value: latticeTypeStringProperty(model.latticeTypeProperty),
+          value: latticeTypeNameProperty,
           valueFill: CrystalLatticeColors.successColorProperty,
         },
         {
@@ -271,6 +274,20 @@ export class Lattices2DScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const latticeTypeUtterance = new Utterance();
+    const onLatticeTypeChange = () => {
+      latticeTypeUtterance.alert = StringUtils.fillIn(a11y.responses.latticeTypeChangedStringProperty.value, {
+        type: latticeTypeNameProperty.value,
+        coordination: model.coordinationProperty.value.count,
+      });
+      this.addAccessibleContextResponse(latticeTypeUtterance);
+    };
+    model.latticeTypeProperty.lazyLink(onLatticeTypeChange);
+    this.addDisposable({
+      dispose: () => model.latticeTypeProperty.unlink(onLatticeTypeChange),
+    });
   }
 
   /** No view-side state beyond what the model drives. */

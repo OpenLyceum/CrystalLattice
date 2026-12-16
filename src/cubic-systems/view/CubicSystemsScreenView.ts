@@ -19,9 +19,11 @@ import {
 } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
+import { StringUtils } from "scenerystack/phetcommon";
 import { Node, Rectangle, VBox } from "scenerystack/scenery";
 import { ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import {
   CONTROL_COLUMN_SPACING,
@@ -46,7 +48,7 @@ import { StringManager } from "../../i18n/StringManager.js";
 import { ATOM_RADIUS_RANGE, CELL_EDGE_RANGE, type CubicSystemsModel } from "../model/CubicSystemsModel.js";
 import { CubicCellNode } from "./CubicCellNode.js";
 import { CubicSystemsScreenSummaryContent } from "./CubicSystemsScreenSummaryContent.js";
-import { touchingRelationStringProperty } from "./cubicStructureStrings.js";
+import { structureStringProperty, touchingRelationStringProperty } from "./cubicStructureStrings.js";
 
 export type CubicSystemsScreenViewOptions = ScreenViewOptions;
 
@@ -114,9 +116,17 @@ export class CubicSystemsScreenView extends ScreenView {
       a11y.controls.atomicRadiusSliderStringProperty,
       { decimalPlaces: 3, unitsPattern: commonStrings.unitsNmStringProperty, delta: 0.002 },
     );
+    const snapUtterance = new Utterance();
     const snapButton = createTextButton(
       screenStrings.snapToTouchingStringProperty,
-      () => model.snapRadiusToTouching(),
+      () => {
+        model.snapRadiusToTouching();
+        snapUtterance.alert = StringUtils.fillIn(a11y.responses.snappedToTouchingStringProperty.value, {
+          radius: toFixed(model.atomRadiusProperty.value, 3),
+          apf: toFixed(model.packingFactorProperty.value, 3),
+        });
+        this.addAccessibleContextResponse(snapUtterance);
+      },
       a11y.controls.snapToTouchingStringProperty,
     );
 
@@ -299,6 +309,25 @@ export class CubicSystemsScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const structureNameProperty = structureStringProperty(model.structureProperty);
+    const structureUtterance = new Utterance();
+    const onStructureChange = () => {
+      structureUtterance.alert = StringUtils.fillIn(a11y.responses.structureChangedStringProperty.value, {
+        structure: structureNameProperty.value,
+        atoms: model.atomsPerCellProperty.value,
+        apf: toFixed(model.packingFactorProperty.value, 3),
+      });
+      this.addAccessibleContextResponse(structureUtterance);
+    };
+    model.structureProperty.lazyLink(onStructureChange);
+    this.addDisposable({
+      dispose: () => {
+        model.structureProperty.unlink(onStructureChange);
+        structureNameProperty.dispose();
+      },
+    });
   }
 
   /** Returns the camera to its default three-quarter view. */

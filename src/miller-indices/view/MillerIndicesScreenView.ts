@@ -9,12 +9,14 @@
  * derivation panel showing the same four stages either way.
  */
 
-import { DerivedProperty, PatternStringProperty, Property } from "scenerystack/axon";
+import { DerivedProperty, Multilink, PatternStringProperty, Property } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
+import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, Rectangle, Text, VBox } from "scenerystack/scenery";
 import { PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import {
   CONTROL_COLUMN_SPACING,
@@ -274,6 +276,28 @@ export class MillerIndicesScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const indicesUtterance = new Utterance();
+    const indicesMultilink = Multilink.lazyMultilink(
+      [model.modeProperty, model.planeIndicesProperty, model.directionIndicesProperty],
+      (mode, plane, direction) => {
+        indicesUtterance.alert =
+          mode === MillerMode.PLANE
+            ? StringUtils.fillIn(a11y.responses.planeChangedStringProperty.value, {
+                plane: formatPlane(plane),
+                family: formatPlaneFamily(plane),
+                count: model.familyProperty.value.length,
+              })
+            : StringUtils.fillIn(a11y.responses.directionChangedStringProperty.value, {
+                direction: formatDirection(direction),
+                family: formatDirectionFamily(direction),
+                count: model.familyProperty.value.length,
+              });
+        this.addAccessibleContextResponse(indicesUtterance);
+      },
+    );
+    this.addDisposable(indicesMultilink);
   }
 
   /** Returns the camera to its default three-quarter view. */

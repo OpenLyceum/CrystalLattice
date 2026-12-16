@@ -183,6 +183,9 @@
         "snapTo": "Aligner le réseau sur un type de Bravais choisi",
         "handleA1": "Extrémité du premier vecteur primitif ; faites glisser pour changer sa longueur",
         "handleA2": "Extrémité du second vecteur primitif ; faites glisser pour changer sa longueur et l'angle"
+      },
+      "responses": {
+        "latticeTypeChanged": "Le type de réseau est maintenant {{type}}, nombre de coordination {{coordination}}."
       }
     },
     "cubicSystems": {
@@ -201,6 +204,10 @@
         "showSharing": "Afficher quelle fraction de chaque atome appartient à cette maille",
         "cellRotation": "Maille élémentaire cubique ; faites glisser ou utilisez les flèches pour la faire tourner",
         "elementSelector": "Choisir un métal cubique réel pour la comparaison"
+      },
+      "responses": {
+        "structureChanged": "Structure changée pour {{structure}}, {{atoms}} atomes par maille, compacité {{apf}}.",
+        "snappedToTouching": "Rayon atomique ajusté au contact à {{radius}} nanomètres, compacité {{apf}}."
       }
     },
     "closePacking": {
@@ -217,6 +224,9 @@
         "stackRotation": "Empilement de couches compactes ; faites glisser ou utilisez les flèches pour le faire tourner",
         "showLabels": "Étiqueter chaque couche par sa position A, B ou C",
         "idealRatio": "Fixer le rapport axial à la valeur idéale des sphères dures"
+      },
+      "responses": {
+        "stackingChanged": "Séquence d'empilement {{sequence}}, {{type}}, compacité {{packing}}."
       }
     },
     "millerIndices": {
@@ -236,6 +246,10 @@
         "showFamily": "Afficher tous les plans équivalents à celui-ci par symétrie cubique",
         "cellRotation": "Maille élémentaire cubique ; faites glisser ou utilisez les flèches pour la faire tourner",
         "directionHandle": "Extrémité du vecteur direction ; faites glisser pour le modifier"
+      },
+      "responses": {
+        "planeChanged": "Plan {{plane}}, famille {{family}} de {{count}} membres.",
+        "directionChanged": "Direction {{direction}}, famille {{family}} de {{count}} membres."
       }
     },
     "aperiodicOrder": {
@@ -261,6 +275,10 @@
         "illegalSlot": "Emplacement interdit ; les formes s'emboîtent mais les règles d'assemblage refusent ce coin",
         "undoPlacement": "Retirer la tuile posée en dernier",
         "clearPlacements": "Retirer toutes les tuiles posées à la main et repartir d'une seule"
+      },
+      "responses": {
+        "tilingUpdated": "Pavage mis à jour : symétrie de diffraction d'ordre {{symmetry}}, {{peaks}} pics de Bragg.",
+        "tilePlaced": "{{placed}} tuiles posées, {{legal}} emplacements valides restants."
       },
       "currentDetailsPlacement": "Vous avez posé {{tiles}} tuiles à la main : {{thick}} épaisses et {{thin}} minces. Le plateau compte {{legal}} emplacements valides et {{forbidden}} interdits."
     }

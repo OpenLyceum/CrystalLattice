@@ -13,9 +13,11 @@
 import { DerivedProperty, PatternStringProperty, Property } from "scenerystack/axon";
 import { toFixed } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
+import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, Rectangle, Text, VBox } from "scenerystack/scenery";
 import { PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
+import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import {
   CONTROL_COLUMN_SPACING,
@@ -195,15 +197,17 @@ export class ClosePackingScreenView extends ScreenView {
     );
 
     // ── Live quantities ───────────────────────────────────────────────────────
+    const sequenceNameProperty = sequenceTextProperty(model.sequenceProperty);
+    const stackingNameProperty = stackingTypeStringProperty(model.stackingTypeProperty);
     const quantitiesPanel = new DerivedQuantitiesPanel(
       [
         {
           label: screenStrings.sequenceStringProperty,
-          value: sequenceTextProperty(model.sequenceProperty),
+          value: sequenceNameProperty,
         },
         {
           label: screenStrings.stackingTypeStringProperty,
-          value: stackingTypeStringProperty(model.stackingTypeProperty),
+          value: stackingNameProperty,
           valueFill: CrystalLatticeColors.successColorProperty,
         },
         {
@@ -265,6 +269,21 @@ export class ClosePackingScreenView extends ScreenView {
         ],
       }),
     );
+
+    // ── Accessibility: context responses ──────────────────────────────────────
+    const stackingUtterance = new Utterance();
+    const onStackingChange = () => {
+      stackingUtterance.alert = StringUtils.fillIn(a11y.responses.stackingChangedStringProperty.value, {
+        sequence: sequenceNameProperty.value,
+        type: stackingNameProperty.value,
+        packing: toFixed(model.packingFractionProperty.value, 4),
+      });
+      this.addAccessibleContextResponse(stackingUtterance);
+    };
+    model.sequenceProperty.lazyLink(onStackingChange);
+    this.addDisposable({
+      dispose: () => model.sequenceProperty.unlink(onStackingChange),
+    });
   }
 
   /** Returns the camera to its default three-quarter view. */
