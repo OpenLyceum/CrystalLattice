@@ -79,23 +79,27 @@ export class ClosePackingScreenView extends ScreenView {
     this.addChild(this.stackNode);
 
     // ── Controls ──────────────────────────────────────────────────────────────
-    const sequenceRadio = createRadioGroup(model.sequenceModeProperty, [
-      {
-        value: SequenceMode.HCP,
-        label: screenStrings.types.hcpStringProperty,
-        accessibleName: screenStrings.types.hcpStringProperty,
-      },
-      {
-        value: SequenceMode.FCC,
-        label: screenStrings.types.fccStringProperty,
-        accessibleName: screenStrings.types.fccStringProperty,
-      },
-      {
-        value: SequenceMode.CUSTOM,
-        label: screenStrings.types.customStringProperty,
-        accessibleName: screenStrings.types.customStringProperty,
-      },
-    ]);
+    const sequenceRadio = createRadioGroup(
+      model.sequenceModeProperty,
+      [
+        {
+          value: SequenceMode.HCP,
+          label: screenStrings.types.hcpStringProperty,
+          accessibleName: screenStrings.types.hcpStringProperty,
+        },
+        {
+          value: SequenceMode.FCC,
+          label: screenStrings.types.fccStringProperty,
+          accessibleName: screenStrings.types.fccStringProperty,
+        },
+        {
+          value: SequenceMode.CUSTOM,
+          label: screenStrings.types.customStringProperty,
+          accessibleName: screenStrings.types.customStringProperty,
+        },
+      ],
+      { accessibleName: a11y.controls.stackingSelectorStringProperty },
+    );
 
     // The custom sequence is chosen from a short list of instructive examples
     // rather than typed free-form: a text field on a touch screen is a poor fit

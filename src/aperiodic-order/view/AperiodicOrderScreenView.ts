@@ -149,28 +149,32 @@ export class AperiodicOrderScreenView extends ScreenView {
     );
 
     // ── Controls ──────────────────────────────────────────────────────────────
-    const modeRadio = createRadioGroup(model.modeProperty, [
-      {
-        value: TilingMode.PENROSE,
-        label: screenStrings.penroseModeStringProperty,
-        accessibleName: screenStrings.penroseModeStringProperty,
-      },
-      {
-        value: TilingMode.EINSTEIN,
-        label: screenStrings.einsteinModeStringProperty,
-        accessibleName: screenStrings.einsteinModeStringProperty,
-      },
-      {
-        value: TilingMode.PERIODIC,
-        label: screenStrings.periodicModeStringProperty,
-        accessibleName: screenStrings.periodicModeStringProperty,
-      },
-      {
-        value: TilingMode.PLACEMENT,
-        label: screenStrings.placementModeStringProperty,
-        accessibleName: screenStrings.placementModeStringProperty,
-      },
-    ]);
+    const modeRadio = createRadioGroup(
+      model.modeProperty,
+      [
+        {
+          value: TilingMode.PENROSE,
+          label: screenStrings.penroseModeStringProperty,
+          accessibleName: screenStrings.penroseModeStringProperty,
+        },
+        {
+          value: TilingMode.EINSTEIN,
+          label: screenStrings.einsteinModeStringProperty,
+          accessibleName: screenStrings.einsteinModeStringProperty,
+        },
+        {
+          value: TilingMode.PERIODIC,
+          label: screenStrings.periodicModeStringProperty,
+          accessibleName: screenStrings.periodicModeStringProperty,
+        },
+        {
+          value: TilingMode.PLACEMENT,
+          label: screenStrings.placementModeStringProperty,
+          accessibleName: screenStrings.placementModeStringProperty,
+        },
+      ],
+      { accessibleName: a11y.controls.modeSelectorStringProperty },
+    );
 
     const inflateButton = createTextButton(
       screenStrings.inflateStringProperty,

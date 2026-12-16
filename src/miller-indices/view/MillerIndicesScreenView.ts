@@ -86,18 +86,22 @@ export class MillerIndicesScreenView extends ScreenView {
     this.addChild(this.cellNode);
 
     // ── Mode and presets ──────────────────────────────────────────────────────
-    const modeRadio = createRadioGroup(model.modeProperty, [
-      {
-        value: MillerMode.PLANE,
-        label: screenStrings.planeModeStringProperty,
-        accessibleName: screenStrings.planeModeStringProperty,
-      },
-      {
-        value: MillerMode.DIRECTION,
-        label: screenStrings.directionModeStringProperty,
-        accessibleName: screenStrings.directionModeStringProperty,
-      },
-    ]);
+    const modeRadio = createRadioGroup(
+      model.modeProperty,
+      [
+        {
+          value: MillerMode.PLANE,
+          label: screenStrings.planeModeStringProperty,
+          accessibleName: screenStrings.planeModeStringProperty,
+        },
+        {
+          value: MillerMode.DIRECTION,
+          label: screenStrings.directionModeStringProperty,
+          accessibleName: screenStrings.directionModeStringProperty,
+        },
+      ],
+      { accessibleName: a11y.controls.modeSelectorStringProperty },
+    );
 
     // Presets are the fastest way into the screen and cover the standard exam
     // set. (200) is included precisely because it looks like (100).

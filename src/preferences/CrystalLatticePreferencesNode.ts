@@ -37,6 +37,7 @@ export class CrystalLatticePreferencesNode extends VBox {
         checkboxColor: CrystalLatticeColors.controlSurfaceTextColorProperty,
         checkboxColorBackground: CrystalLatticeColors.controlSurfaceColorProperty,
         spacing: 8,
+        accessibleHelpText: prefStrings.showAdvancedReadoutsDescriptionStringProperty,
         ...(tandem && { tandem: tandem.createTandem("showAdvancedReadoutsCheckbox") }),
       },
     );
