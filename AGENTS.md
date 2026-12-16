@@ -89,10 +89,6 @@ A11y strings live under the `a11y` key per screen in each locale JSON, reached t
 - `src/common/model/` holds pure geometry modules rather than `*Model.ts` screen models. This is a
   deliberate split from the fleet's usual one-model-per-screen shape: the pure layer is what makes
   the physics testable without a DOM, and each screen still has its own Property-holding model.
-- `skill:keyboard-help-sections`: `src/common/view/ControlFactory.ts` exports `createComboBox` and
-  `createSlider` alongside button/checkbox/radio helpers, so screens that import `ControlFactory`
-  without building a combo box or slider (`ClosePackingScreen`, `MillerIndicesScreen`,
-  `AperiodicOrderScreen`) intentionally omit those help sections.
 
 ## Testing
 
