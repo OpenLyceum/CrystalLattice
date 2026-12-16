@@ -11,30 +11,40 @@ Those modules are pure functions over plain data — no DOM, no `Node`, no `Prop
 test suite can exercise the real crystallography without a browser.
 
 ```
-main.ts
-  ├─ Lattices2DScreen        2D Bravais lattices, Wigner–Seitz, coordination
-  ├─ CubicSystemsScreen      SC / BCC / FCC, atom sharing, APF, density
-  ├─ ClosePackingScreen      ABAB vs ABCABC, c/a, stacking faults
-  ├─ MillerIndicesScreen     (hkl) and [uvw], the four-stage derivation
-  └─ AperiodicOrderScreen    Penrose, the hat, and their diffraction
+src/main.ts
+  ├─ src/lattices-2d/        Lattices2DScreen — 2D Bravais lattices, Wigner–Seitz, coordination
+  ├─ src/cubic-systems/      CubicSystemsScreen — SC / BCC / FCC, atom sharing, APF, density
+  ├─ src/close-packing/      ClosePackingScreen — ABAB vs ABCABC, c/a, stacking faults
+  ├─ src/miller-indices/     MillerIndicesScreen — (hkl) and [uvw], the four-stage derivation
+  └─ src/aperiodic-order/    AperiodicOrderScreen — Penrose, the hat, and their diffraction
 
-src/common/model/            pure — no Scenery imports, fully unit-tested
-  ├─ Projection3D.ts         orthographic yaw/pitch camera + depth sorting
-  ├─ Lattice2D.ts            2D lattice generation, Bravais classification, Wigner–Seitz
-  ├─ CubicCell.ts            cubic cell contents, sharing fractions, APF, density
-  ├─ ReferenceElements.ts    typed access to elements.json
-  ├─ ClosePacking.ts         layer stacking, Jagodzinski symbols, c/a dependence
-  ├─ MillerIndices.ts        exact rational intercept → index pipeline, families, planar density
-  ├─ Affine2D.ts             flat 2D affine transforms for the tiling generators
-  ├─ PenroseTiling.ts        Robinson-triangle inflation + derived vertex atlas
-  ├─ EinsteinTiling.ts       hat metatile substitution (ported), spectre outline
-  └─ DiffractionPattern.ts   direct-sum DFT, peak finding, symmetry measurement
+src/preferences/             simulation preferences and startup query parameters
+  ├─ CrystalLatticePreferencesModel.ts     showAdvancedReadoutsProperty (shared across screens)
+  ├─ CrystalLatticePreferencesNode.ts      Preferences → Simulation controls
+  └─ crystalLatticeQueryParameters.ts      ?showAdvancedReadouts (boolean, default false)
 
-src/common/view/             shared Scenery components
-  ├─ AtomNode.ts             shaded sphere + the sharing-fraction wedge
-  ├─ Projected3DNode.ts      base class: owns a camera, drag-to-orbit, rebuild hook
-  ├─ ControlFactory.ts       themed sliders / check boxes / combo boxes / buttons
-  └─ DerivedQuantitiesPanel.ts  the live label/value readout every screen carries
+src/common/                  shared panel, icon, button-option, and hotkey helpers
+  ├─ CrystalLatticeButtonOptions.ts, CrystalLatticeHotkeyData.ts
+  ├─ CrystalLatticePanel.ts, CrystalLatticeScreenIcons.ts
+  ├─ utils/defined.ts
+  ├─ model/                  pure — no Scenery imports, fully unit-tested
+  │   ├─ Projection3D.ts         orthographic yaw/pitch camera + depth sorting
+  │   ├─ Lattice2D.ts            2D lattice generation, Bravais classification, Wigner–Seitz
+  │   ├─ CubicCell.ts            cubic cell contents, sharing fractions, APF, density
+  │   ├─ ReferenceElements.ts    typed access to elements.json
+  │   ├─ ClosePacking.ts         layer stacking, Jagodzinski symbols, c/a dependence
+  │   ├─ MillerIndices.ts        exact rational intercept → index pipeline, families, planar density
+  │   ├─ Affine2D.ts             flat 2D affine transforms for the tiling generators
+  │   ├─ PenroseTiling.ts        Robinson-triangle inflation + derived vertex atlas
+  │   ├─ EinsteinTiling.ts       hat metatile substitution (ported), spectre outline
+  │   └─ DiffractionPattern.ts   direct-sum DFT, peak finding, symmetry measurement
+  └─ view/                   shared Scenery components
+      ├─ AtomNode.ts             shaded sphere + the sharing-fraction wedge
+      ├─ Projected3DNode.ts      base class: owns a camera, drag-to-orbit, rebuild hook
+      ├─ ControlFactory.ts       themed sliders / check boxes / combo boxes / buttons
+      ├─ DerivedQuantitiesPanel.ts  the live label/value readout every screen carries
+      ├─ CrystalLatticeKeyboardHelpSections.ts  shared 3D-orbit and Miller keyboard-help builders
+      └─ replaceChildren.ts      replaces rebuilt children via disposeSubtree
 ```
 
 Data flows model → view through AXON Properties. The view never computes crystallography; the model
@@ -169,16 +179,24 @@ Every screen ships the three required layers:
 - an explicit `pdomOrder` on a wrapper Node, with Reset All last.
 
 Draggable plain Nodes (the 2D vector handles, the rotatable cells) also carry `tagName: "div"` and
-`focusable: true`, without which they are unreachable by keyboard.
+`focusable: true`, without which they are unreachable by keyboard. On the two pure-3D screens
+(`CubicSystemsKeyboardHelpContent` and `ClosePackingKeyboardHelpContent`), keyboard help documents
+only arrow-key orbit (`CrystalLatticeHotkeyData.ROTATE_VIEW` via `CrystalLatticeKeyboardHelpSections.ts`)
+plus standard slider, combo-box, and basic actions — nothing on those screens is 2D-draggable by
+keyboard and WASD is unbound. In `PlacementNode`, tile dragging is pointer-only while the focusable
+slot buttons provide the keyboard placement path.
 
 ## Object lifetime
 
 Screen models and screen views are created once and live as long as the sim, so their links and
 `DerivedProperty`s are never unlinked. Nodes rebuilt at runtime are released with `replaceChildren`
-(which calls `disposeSubtree`), and the nodes with a `dispose()` (`AtomNode`, `Projected3DNode`,
-`PlacementNode`) unlink everything they attached to longer-lived Properties.
-`tests/memory-leak.test.ts` checks the five screen models plus `AtomNode` and `PlacementNode`, the
-latter against a shared model so a missed unlink fails the test.
+(which calls `disposeSubtree`), and the view nodes with a `dispose()` (`AtomNode`,
+`Projected3DNode` and its subclasses `CubicCellNode`, `LayerStackNode`, and `MillerCellNode`, plus
+`Lattice2DNode`, `PlacementNode`, `DiffractionNode`, and `TilingNode`) unlink everything they
+attached to longer-lived Properties and dispose their input listeners and rebuilt/handle subtrees.
+`tests/memory-leak.test.ts` checks all five screen models plus all of those view nodes against
+shared models, including `expectNoListenerGrowth` assertions on their string, accessible-name,
+hotkey, manually linked color, and model Properties so a missed unlink fails the test.
 
 ## Deviations from the original spec
 
@@ -193,8 +211,16 @@ latter against a shared model so a missed unlink fails the test.
   geometry module its screen uses rather than hand-composed, so a wrong camera or a wrong plane shows
   up in the icon too (`CrystalLatticeScreenIcons.ts`).
 
-## Commands
+## Commands and testing
+
+Requires Node 26 (`engines.node` / `devEngines.runtime`).
 
 ```bash
-npm run lint && npm run check && npm run build && npm test
+npm run lint && npm run check && npm run check:architecture && npm run build && npm test
 ```
+
+Additional suites:
+
+- `npm run test:browser` — Playwright regressions in `tests/browser/review-regressions.spec.ts`
+- `npm run test:soak` — headless and browser memory soaks (`tests/soak/headless.soak.ts`, `tests/soak/browser.spec.ts`)
+- `npm run test:fuzz` / `npm run test:fuzz:quick` — joist `?fuzz` smoke via `tests/fuzz/fuzz.spec.ts`
