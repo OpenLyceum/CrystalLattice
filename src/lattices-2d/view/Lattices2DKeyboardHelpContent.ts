@@ -7,7 +7,6 @@
 
 import {
   BasicActionsKeyboardHelpSection,
-  ComboBoxKeyboardHelpSection,
   MoveDraggableItemsKeyboardHelpSection,
   SliderControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
@@ -17,7 +16,7 @@ export class Lattices2DKeyboardHelpContent extends TwoColumnKeyboardHelpContent 
   public constructor() {
     super(
       [new MoveDraggableItemsKeyboardHelpSection(), new SliderControlsKeyboardHelpSection()],
-      [new ComboBoxKeyboardHelpSection(), new BasicActionsKeyboardHelpSection({ withCheckboxContent: true })],
+      [new BasicActionsKeyboardHelpSection({ withCheckboxContent: true })],
     );
   }
 }
