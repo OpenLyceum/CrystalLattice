@@ -86,6 +86,12 @@ A11y strings live under the `a11y` key per screen in each locale JSON, reached t
 
 ## Compliance carve-outs
 
+None. This sim follows the template, the compliance audit and the skill probes without approved deviations.
+
+## Design decisions
+
+Deliberate departures from fleet conventions, kept here to explain them. No Baton check reads this section; exemptions a check needs stay under Compliance carve-outs.
+
 - `src/common/model/` holds pure geometry modules rather than `*Model.ts` screen models. This is a
   deliberate split from the fleet's usual one-model-per-screen shape: the pure layer is what makes
   the physics testable without a DOM, and each screen still has its own Property-holding model.
