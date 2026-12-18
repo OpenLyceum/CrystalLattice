@@ -100,7 +100,8 @@ export class PlacementNode extends Node {
     replaceChildren(
       this.slotLayer,
       this.model.selectedCandidatesProperty.value.map((candidate) => {
-        const slot = new Path(this.rhombusShape(candidate.rhombus), {
+        const slotShape = this.rhombusShape(candidate.rhombus);
+        const slot = new Path(slotShape, {
           // No fill: a slot is a place, not a tile, and a filled one reads as
           // already played.
           fill: null,
@@ -112,6 +113,7 @@ export class PlacementNode extends Node {
           cursor: "pointer",
           tagName: "button",
           focusable: true,
+          focusHighlight: slotShape,
           accessibleName: candidate.legal
             ? a11y.controls.legalSlotStringProperty
             : a11y.controls.illegalSlotStringProperty,
@@ -171,6 +173,7 @@ export class PlacementNode extends Node {
       cursor: "pointer",
       tagName: "button",
       focusable: true,
+      focusHighlight: shape,
       accessibleName,
     });
     const ghost = new Path(shape, { fill: fillFor(type), opacity: 0.7, visible: false });

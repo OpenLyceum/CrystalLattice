@@ -284,6 +284,7 @@ export class Lattice2DNode extends Node {
       accessibleName,
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
     });
     handle.touchArea = handle.localBounds.dilated(HANDLE_TOUCH_DILATION);
     handle.mouseArea = handle.localBounds.dilated(HANDLE_MOUSE_DILATION);

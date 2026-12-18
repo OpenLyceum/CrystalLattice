@@ -240,6 +240,7 @@ export class MillerCellNode extends Projected3DNode {
       // A plain Node needs these to be reachable by keyboard at all.
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
     });
     handle.touchArea = handle.localBounds.dilated(HANDLE_TOUCH_DILATION);
     handle.mouseArea = handle.localBounds.dilated(HANDLE_MOUSE_DILATION);
@@ -334,6 +335,7 @@ export class MillerCellNode extends Projected3DNode {
       accessibleName,
       tagName: "div",
       focusable: true,
+      focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
     });
     handle.touchArea = handle.localBounds.dilated(HANDLE_TOUCH_DILATION);
     handle.mouseArea = handle.localBounds.dilated(HANDLE_MOUSE_DILATION);
