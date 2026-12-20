@@ -50,7 +50,24 @@ src/common/                  shared panel, icon, button-option, and hotkey helpe
 Data flows model → view through AXON Properties. The view never computes crystallography; the model
 never imports Scenery.
 
-## Pseudo-3D in a 2D scene graph
+## Key design decisions
+
+- **Pure crystallography layer (`src/common/model/`).** Unlike the one-model-per-screen layout,
+  `src/common/model/` holds DOM- and Axon-free functions over plain records while each screen's
+  Property-holding coordinator lives under `src/<screen>/model/`. Every formula is therefore unit-
+  testable without a browser, and screen views cannot drift into computing physics.
+- **Unclamped atomic radius.** The radius slider (`0.02–0.30 nm`) is deliberately not clamped at
+  sphere contact: `packingFactor` follows the current radius past `1` and `spheresOverlap` flags
+  the unphysical interpenetration, which is how students discover why hard-sphere contact sets the
+  upper bound.
+- **Icons drawn from the real geometry modules.** `CrystalLatticeScreenIcons.ts` renders home and
+  navigation-bar icons through the same projection and tiling modules as the screens, so camera or
+  plane bugs surface in the icons too.
+- **Preset stacking faults rather than free text.** Close-Packing offers curated stacking-fault
+  sequences instead of free keyboard text entry, avoiding fragile string input on touch devices
+  while covering the instructive fault types.
+
+### Pseudo-3D in a 2D scene graph
 
 SceneryStack has no 3D renderer, so Screens 2, 3 and 4 project a `Vector3` model through
 `Projection3D` — an immutable orthographic camera holding a yaw, a pitch and a model→view scale.
@@ -198,29 +215,21 @@ attached to longer-lived Properties and dispose their input listeners and rebuil
 shared models, including `expectNoListenerGrowth` assertions on their string, accessible-name,
 hotkey, manually linked color, and model Properties so a missed unlink fails the test.
 
-## Deviations from the original spec
+## Testing
 
-- The spec sketched a `js/` tree with `*Model.ts` files under `common/model/`. This uses the fleet's
-  `src/` layout instead, and reserves `common/model/` for the *pure* modules while each screen's
-  Property-holding model lives in its own folder (`src/cubic-systems/model/CubicSystemsModel.ts`).
-  Keeping the two apart is what lets the pure layer stay DOM-free.
-- Screen 3's custom-sequence entry offers a short list of instructive stacking faults rather than a
-  free-text field: a six-character answer typed on a touch screen is a poor interaction, and the
-  presets cover the cases worth seeing.
-- The spec left the home-screen and navigation-bar icons unspecified. Each one is drawn from the
-  geometry module its screen uses rather than hand-composed, so a wrong camera or a wrong plane shows
-  up in the icon too (`CrystalLatticeScreenIcons.ts`).
-
-## Commands and testing
-
-Requires Node 26 (`engines.node` / `devEngines.runtime`).
-
-```bash
-npm run lint && npm run check && npm run check:architecture && npm run build && npm test
-```
-
-Additional suites:
-
-- `npm run test:browser` — Playwright regressions in `tests/browser/review-regressions.spec.ts`
-- `npm run test:soak` — headless and browser memory soaks (`tests/soak/headless.soak.ts`, `tests/soak/browser.spec.ts`)
-- `npm run test:fuzz` / `npm run test:fuzz:quick` — joist `?fuzz` smoke via `tests/fuzz/fuzz.spec.ts`
+- Pure-model unit suites under `tests/`: `Projection3D.test.ts` (orthographic projection and depth
+  order), `Lattice2D.test.ts` (reduced-basis Bravais classification, coordination, Wigner–Seitz
+  areas), `CubicCell.test.ts` (atom sharing, APF, theoretical density against reference elements),
+  `ClosePacking.test.ts` (Jagodzinski stacking symbols, HCP/FCC packing equality, `c/a`
+  dependence), `MillerIndices.test.ts` (exact rational pipeline, the `(200)` reduction trap, planar
+  density), `AperiodicTiling.test.ts` (Penrose ratio → `φ`, reflection-closed vertex atlas,
+  interior-tile re-insertion, hat area congruence and `φ⁴` reflection ratio) and
+  `DiffractionPattern.test.ts` (4-, 6- and 10-fold peak symmetry).
+- Screen-model suites: `Lattices2DModel.test.ts` (snap actions and ratio-preserving scaling at
+  slider bounds), `MillerDirectionModel.test.ts` (bounded primitive direction snapping and reset)
+  and `PlacementModel.test.ts` (armed-shape filtering, legal/dead-end feedback and reset).
+- `tests/memory-leak.test.ts` — WeakRef/GC checks on all five screen models and disposable view
+  nodes, plus `expectNoListenerGrowth` assertions on shared string, accessible-name, hotkey and
+  color Properties.
+- `tests/browser/review-regressions.spec.ts` (`npm run test:browser`) — Playwright checks on snap
+  buttons, drag handles, tile palette/slots, direction mode, plane-only rows and locale switching.

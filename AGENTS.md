@@ -98,28 +98,7 @@ Deliberate departures from fleet conventions, kept here to explain them. No Bato
 
 ## Testing
 
-| Path | Purpose |
-|---|---|
-| `tests/Projection3D.test.ts` | Camera projection and depth ordering |
-| `tests/Lattice2D.test.ts` | Bravais classification, coordination, Wigner–Seitz areas |
-| `tests/CubicCell.test.ts` | Atom sharing, APF, theoretical density against textbook values |
-| `tests/ClosePacking.test.ts` | Stacking classification, HCP/FCC packing equality, c/a dependence |
-| `tests/MillerIndices.test.ts` | The four-stage pipeline, the (200) trap, planar density |
-| `tests/Lattices2DModel.test.ts` | Snap type/ratio at both bounds and mixed inputs, reset |
-| `tests/MillerDirectionModel.test.ts` | Closest bounded directions, reset and multi-digit formatting |
-| `tests/PlacementModel.test.ts` | Armed-shape eligibility, slot counts and reset |
-| `tests/browser/review-regressions.spec.ts` | Actual snap/drag/palette/slot/direction controls, plane-only rows and translated actions |
-| `tests/AperiodicTiling.test.ts` | Penrose ratios → φ, hat congruence and φ⁴ reflection ratio, hand-placement legality |
-| `tests/DiffractionPattern.test.ts` | 4-fold square, 6-fold hexagonal, 10-fold Penrose |
-| `tests/memory-leak.test.ts` | WeakRef + `forceGC` regression across all five screen models, plus view nodes (`MillerCellNode`, `CubicCellNode`, `LayerStackNode`, `Lattice2DNode` with listener counts on their string, accessible-name, hotkey, manually linked color and model Properties) |
-| `tests/fuzz/fuzz.spec.ts` | Optional Playwright fuzz smoke via joist `?fuzz` |
-
-Put unit tests only under root `tests/`, mirroring `src/` — never co-located, never `__tests__/`.
-Run `npm test`; CI runs the suite on every push.
-
-**When touching the pure model layer, add the assertion that would have caught the bug.** These
-modules produce numbers a reader cannot check by eye, so a wrong packing factor or a broken
-substitution rule is a silent pedagogical failure rather than a crash.
+Put unit tests under root `tests/` — never co-located or in `__tests__/`. When touching `src/common/model/`, add the assertion that would have caught a silent numerical or geometric regression; see the full suite map in [`doc/implementation-notes.md`](doc/implementation-notes.md). Browser regressions run via `npm run test:browser` (`tests/browser/review-regressions.spec.ts`).
 
 ## Development notes
 
@@ -178,10 +157,5 @@ pins directly. Getting stuck (no legal slot left) is a reachable, reported state
 ### The hat port is load-bearing and non-obvious
 
 `EinsteinTiling.ts` carries specific vertex coordinates and a 29-entry rule table from Kaplan's
-`hatviz` (BSD 3-Clause — see `CREDITS.md`). None of it can be re-derived by inspection. The tests
-guard it with two invariants that break loudly: every hat in a patch has equal area, and the
+`hatviz` (BSD 3-Clause — see `CREDITS.md`). None of it can be re-derived by inspection. the tests guard it with two invariants that break loudly: every hat in a patch has equal area, and the
 unreflected:reflected ratio approaches φ⁴.
-
-### PWA
-
-After `npm run build`, the sim is installable offline via Workbox (`dist/manifest.webmanifest`).
