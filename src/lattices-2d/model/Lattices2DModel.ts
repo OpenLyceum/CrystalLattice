@@ -14,7 +14,7 @@
  */
 
 import { BooleanProperty, DerivedProperty, NumberProperty, type TReadOnlyProperty } from "scenerystack/axon";
-import { Range } from "scenerystack/dot";
+import { Range, type Vector2 } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
 import {
   DEFAULT_GAMMA_DEGREES,
@@ -55,7 +55,7 @@ export class Lattices2DModel implements TModel {
   /** Whether the motif places a second basis atom at each cell centre. */
   public readonly centeredBasisProperty: BooleanProperty;
 
-  /** Whether to shade the primitive unit cell. */
+  /** Whether to shade the unit cell: primitive, or conventional with a centred basis. */
   public readonly showPrimitiveCellProperty: BooleanProperty;
 
   /** Whether to draw the Wigner–Seitz cell. */
@@ -73,10 +73,10 @@ export class Lattices2DModel implements TModel {
   /** Which of the five 2D Bravais lattices the current parameters describe. */
   public readonly latticeTypeProperty: TReadOnlyProperty<Lattice2DType>;
 
-  /** Primitive cell area A = a₁·a₂·sin γ, in nm². */
+  /** Unit cell area A = a₁·a₂·sin γ, in nm². */
   public readonly cellAreaProperty: TReadOnlyProperty<number>;
 
-  /** Atoms per primitive cell: 1, or 2 with a centred basis. */
+  /** Atoms per unit cell: 1, or 2 with a centred basis. */
   public readonly atomsPerCellProperty: TReadOnlyProperty<number>;
 
   /** Areal density ρ = (atoms/cell)/A, in atoms per nm². */
@@ -139,6 +139,17 @@ export class Lattices2DModel implements TModel {
     this.a2Property.value = snapped.a2 * scale;
     this.gammaDegreesProperty.value = GAMMA_RANGE.constrainValue((snapped.gamma * 180) / Math.PI);
     this.centeredBasisProperty.value = snapped.centered ?? false;
+  }
+
+  /**
+   * Points a₂ at a dragged tip position, in nm. The angle stops at the nearer end
+   * of its range: a tip pulled below the a₁ axis on the left stays near 150°
+   * rather than wrapping round to 30°.
+   */
+  public setSecondVectorTip(tip: Vector2): void {
+    this.a2Property.value = LATTICE_VECTOR_RANGE.constrainValue(tip.magnitude);
+    const degrees = (Math.atan2(Math.max(tip.y, 0), tip.x) * 180) / Math.PI;
+    this.gammaDegreesProperty.value = GAMMA_RANGE.constrainValue(degrees);
   }
 
   public reset(): void {

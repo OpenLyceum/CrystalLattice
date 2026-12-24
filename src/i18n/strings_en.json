@@ -41,6 +41,7 @@
     "gamma": "γ",
     "centeredBasis": "Second atom at cell centre",
     "primitiveCell": "Primitive cell",
+    "conventionalCell": "Conventional cell",
     "wignerSeitzCell": "Wigner–Seitz cell",
     "bisectors": "Bisector construction",
     "coordinationShell": "Nearest-neighbour shell",
@@ -72,6 +73,9 @@
     "touchingRelation": "Touching condition",
     "touchingRadius": "Touching radius",
     "packingFactor": "Packing factor APF",
+    "spheres": "Spheres",
+    "spheresOverlapping": "Overlapping (unphysical)",
+    "spheresSeparate": "Not overlapping",
     "identifyElement": "Identify the element",
     "element": "Element",
     "computedDensity": "Computed density",
@@ -96,13 +100,17 @@
     "sequence": "Stacking sequence",
     "idealRatio": "Ideal c/a",
     "stackingType": "Stacking",
+    "layerTypes": "Layer types (h, c)",
     "interlayerSpacing": "Interlayer spacing",
     "realCrystals": "Real HCP metals",
+    "nearIdeal": "{{value}} (near ideal)",
     "showLabels": "Label layers A, B, C",
     "types": {
       "hcp": "HCP (ABAB…)",
       "fcc": "FCC (ABCABC…)",
-      "mixed": "Stacking fault",
+      "rhombohedral": "Rhombohedral, not cubic",
+      "mixed": "Mixed stacking (h and c)",
+      "undetermined": "Undetermined (AB)",
       "invalid": "Not close-packed",
       "custom": "Custom"
     }
@@ -120,7 +128,7 @@
     "stepCleared": "3. Cleared to integers",
     "stepReduced": "4. Miller indices",
     "interplanarSpacing": "Interplanar spacing d",
-    "planarDensity": "Planar density",
+    "planarDensity": "Planar density (FCC, a = {{edge}} nm)",
     "family": "Equivalent family",
     "familySize": "Members",
     "showNormal": "Show normal direction [hkl]",
@@ -148,6 +156,7 @@
     "diffraction": "Diffraction pattern",
     "realSpace": "Real space",
     "symmetryOrder": "Symmetry order",
+    "symmetryNotDetermined": "Not determined",
     "peakCount": "Bragg peaks",
     "pointCount": "Scatterers",
     "compareLattice": "Compare with a periodic lattice",
@@ -177,6 +186,7 @@
         "gammaSlider": "Angle between the two primitive vectors",
         "centeredBasis": "Place a second atom at the centre of each cell",
         "primitiveCell": "Shade the primitive unit cell",
+        "conventionalCell": "Shade the conventional unit cell, which holds two lattice points",
         "wignerSeitzCell": "Show the Wigner-Seitz cell",
         "bisectors": "Show the perpendicular bisectors used to construct the Wigner-Seitz cell",
         "coordinationShell": "Show a circle through the nearest neighbours",
@@ -195,6 +205,7 @@
         "interactionHint": "Choose a structure, then drag the atomic radius slider until the spheres just touch, and watch the packing factor climb to its maximum."
       },
       "currentDetails": "The structure is {{structure}}, with a cell edge of {{edge}} nanometres and an atomic radius of {{radius}} nanometres. There are {{atoms}} atoms per cell, each with {{coordination}} nearest neighbours, and the packing factor is {{apf}}.",
+      "overlapWarning": "The spheres overlap, which real hard spheres cannot do.",
       "controls": {
         "structureSelector": "Choose the cubic structure",
         "cellEdgeSlider": "Length of the cubic cell edge",
@@ -242,6 +253,7 @@
         "interceptA": "Where the plane crosses the a axis",
         "interceptB": "Where the plane crosses the b axis",
         "interceptC": "Where the plane crosses the c axis",
+        "interceptParallel": "parallel to this axis",
         "showNormal": "Show the direction perpendicular to the current plane",
         "showFamily": "Show every plane equivalent to this one under cubic symmetry",
         "cellRotation": "Cubic unit cell; drag or use arrow keys to rotate it",
@@ -254,13 +266,16 @@
     },
     "aperiodicOrder": {
       "screenSummary": {
-        "playArea": "The play area shows an aperiodic tiling on the left and its computed diffraction pattern on the right. The tiling is built either from the two Penrose rhombi or from copies of the single hat tile.",
-        "controlArea": "The control area switches between the Penrose tiles, the einstein tile and a periodic lattice for comparison, grows the tiling by one substitution step at a time, toggles overlays, and has a Reset All button.",
-        "interactionHint": "Grow the tiling a few steps and compare its diffraction pattern with the periodic lattice's: both have sharp peaks, but only the tiling's have ten-fold symmetry."
+        "playArea": "The play area shows a point structure on the left and its computed diffraction pattern on the right. The structure is a tiling of the two Penrose rhombi, a patch of copies of the single hat tile, a periodic square lattice, or a board on which you place Penrose rhombi by hand.",
+        "controlArea": "The control area switches between the Penrose tiles, the einstein tile, a periodic lattice for comparison and placing tiles by hand. It also grows a tiling by one substitution step at a time, undoes or clears tiles placed by hand, toggles overlays, and has a Reset All button.",
+        "interactionHint": "Grow the Penrose tiling a few steps and compare its diffraction pattern with the periodic lattice's: both have sharp peaks, but the Penrose pattern has a ten-fold symmetry that no periodic lattice can have."
       },
-      "currentDetails": "The tiling has {{tiles}} tiles after {{steps}} substitution steps. Its diffraction pattern has {{peaks}} Bragg peaks with {{symmetry}}-fold rotational symmetry.",
+      "currentDetails": "The tiling has {{tiles}} tiles after {{steps}} substitution steps. Its diffraction pattern has {{peaks}} Bragg peaks and {{symmetry}}.",
+      "currentDetailsPeriodic": "The periodic square lattice has {{points}} lattice points. Its diffraction pattern has {{peaks}} Bragg peaks and {{symmetry}}.",
+      "symmetryFold": "{{order}}-fold rotational symmetry",
+      "symmetryNotDetermined": "no clear rotational symmetry",
       "controls": {
-        "modeSelector": "Choose between the Penrose tiles, the einstein tile and a periodic lattice",
+        "modeSelector": "Choose between the Penrose tiles, the einstein tile, a periodic lattice and placing tiles by hand",
         "inflate": "Subdivide every tile, growing the tiling by one substitution step",
         "deflate": "Step back to the previous, coarser tiling",
         "highlightOrientations": "Highlight the five directions the tile edges take",
@@ -271,13 +286,13 @@
         "placementBoard": "Board of hand-placed Penrose tiles, with an outlined slot at every place a next tile could go",
         "paletteThick": "Thick rhombus; drag it onto a slot, or select it and activate a slot",
         "paletteThin": "Thin rhombus; drag it onto a slot, or select it and activate a slot",
-        "legalSlot": "Legal slot; activate to place the selected tile here",
-        "illegalSlot": "Forbidden slot; the shapes fit but the matching rules do not allow this corner",
+        "legalSlot": "Slot {{number}} of {{total}}, legal, {{x}} across and {{y}} up from the centre of the board; activate to place the selected tile here",
+        "illegalSlot": "Slot {{number}} of {{total}}, forbidden, {{x}} across and {{y}} up from the centre of the board; the shapes fit but the matching rules do not allow this corner",
         "undoPlacement": "Take back the tile placed most recently",
         "clearPlacements": "Clear every hand-placed tile and start again from one"
       },
       "responses": {
-        "tilingUpdated": "Tiling updated: {{symmetry}}-fold diffraction symmetry, {{peaks}} Bragg peaks.",
+        "tilingUpdated": "Pattern updated: {{symmetry}}, {{peaks}} Bragg peaks.",
         "tilePlaced": "{{placed}} tiles placed, {{legal}} legal slots remaining."
       },
       "currentDetailsPlacement": "You have placed {{tiles}} tiles by hand: {{thick}} thick and {{thin}} thin. There are {{legal}} legal slots and {{forbidden}} forbidden ones on the board."

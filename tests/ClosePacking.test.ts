@@ -83,7 +83,7 @@ describe("stacking classification", () => {
     expect(classifyStacking(sequence("ACBACB"))).toBe(StackingType.FCC);
   });
 
-  it("calls ABCACB a stacking fault", () => {
+  it("calls ABCACB mixed, since it is the ordered 6H repeat unit rather than a fault", () => {
     expect(classifyStacking(sequence("ABCACB"))).toBe(StackingType.MIXED);
   });
 
@@ -92,7 +92,7 @@ describe("stacking classification", () => {
   });
 
   it("treats a two-layer sequence as ambiguous, since AB starts both", () => {
-    expect(classifyStacking(sequence("AB"))).toBe(StackingType.MIXED);
+    expect(classifyStacking(sequence("AB"))).toBe(StackingType.UNDETERMINED);
   });
 
   it("marks every interior layer of an HCP stack hexagonal", () => {

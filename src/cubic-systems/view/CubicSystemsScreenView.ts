@@ -17,11 +17,11 @@ import {
   StringProperty,
   type TReadOnlyProperty,
 } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { Bounds2, toFixed, Vector2 } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
 import { Node, Rectangle, VBox } from "scenerystack/scenery";
-import { ResetAllButton } from "scenerystack/scenery-phet";
+import { AccessibleInteractiveOptions, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
@@ -72,21 +72,6 @@ export class CubicSystemsScreenView extends ScreenView {
         fill: CrystalLatticeColors.backgroundColorProperty,
       }),
     );
-
-    // ── Play area ─────────────────────────────────────────────────────────────
-    const playAreaSize = this.layoutBounds.height - 2 * SCREEN_VIEW_MARGIN;
-    this.cellNode = new CubicCellNode(model, playAreaSize, {
-      // The projection already centres the cell on this node's local origin, so
-      // translate rather than centre: a bounds-based centre would drift every
-      // time a rebuild changed the cell's extent.
-      x: SCREEN_VIEW_MARGIN + playAreaSize / 2,
-      y: SCREEN_VIEW_MARGIN + playAreaSize / 2,
-      cursor: "pointer",
-      accessibleName: a11y.controls.cellRotationStringProperty,
-      tagName: "div",
-      focusable: true,
-    });
-    this.addChild(this.cellNode);
 
     // ── Controls ──────────────────────────────────────────────────────────────
     const comboBoxParent = new Node();
@@ -144,11 +129,7 @@ export class CubicSystemsScreenView extends ScreenView {
     // Selecting an element adopts its structure and lattice constant, so the
     // computed density can be read straight against the measured one.
     const elementProperty = new Property<ReferenceElement | null>(null);
-    elementProperty.lazyLink((element) => {
-      if (element !== null) {
-        model.loadElement(element);
-      }
-    });
+    elementProperty.lazyLink((element) => model.selectElement(element));
     model.selectedElementProperty.link((element) => {
       elementProperty.value = element;
     });
@@ -206,6 +187,11 @@ export class CubicSystemsScreenView extends ScreenView {
       ),
     });
 
+    const overlapFillProperty = new DerivedProperty(
+      [model.overlappingProperty, CrystalLatticeColors.warningColorProperty, CrystalLatticeColors.accentColorProperty],
+      (overlapping, warning, accent) => (overlapping ? warning : accent),
+    );
+
     // ── Live quantities ───────────────────────────────────────────────────────
     const quantitiesPanel = new DerivedQuantitiesPanel(
       [
@@ -232,27 +218,41 @@ export class CubicSystemsScreenView extends ScreenView {
           value: new DerivedProperty([model.packingFactorProperty], (apf) => toFixed(apf, 3)),
           // Turning the APF red the moment the spheres overlap is the cheapest
           // way to say "this number no longer means what you think".
-          valueFill: new DerivedProperty(
+          valueFill: overlapFillProperty,
+        },
+        {
+          // The same warning in words, for anyone who cannot see the colour.
+          label: screenStrings.spheresStringProperty,
+          value: new DerivedProperty(
             [
               model.overlappingProperty,
-              CrystalLatticeColors.warningColorProperty,
-              CrystalLatticeColors.accentColorProperty,
+              screenStrings.spheresOverlappingStringProperty,
+              screenStrings.spheresSeparateStringProperty,
             ],
-            (overlapping, warning, accent) => (overlapping ? warning : accent),
+            (overlapping, overlappingText, separateText) => (overlapping ? overlappingText : separateText),
           ),
+          valueFill: overlapFillProperty,
         },
         {
           label: screenStrings.computedDensityStringProperty,
           value: new DerivedProperty(
-            [model.computedDensityProperty, computedDensityFormattedProperty, commonStrings.noneStringProperty],
-            (density, formatted, none) => (density === null ? none : formatted),
+            [
+              model.computedDensityProperty,
+              computedDensityFormattedProperty,
+              commonStrings.notApplicableStringProperty,
+            ],
+            (density, formatted, notApplicable) => (density === null ? notApplicable : formatted),
           ),
         },
         {
           label: screenStrings.measuredDensityStringProperty,
           value: new DerivedProperty(
-            [model.selectedElementProperty, measuredDensityFormattedProperty, commonStrings.noneStringProperty],
-            (element, formatted, none) => (element === null ? none : formatted),
+            [
+              model.selectedElementProperty,
+              measuredDensityFormattedProperty,
+              commonStrings.notApplicableStringProperty,
+            ],
+            (element, formatted, notApplicable) => (element === null ? notApplicable : formatted),
           ),
         },
         {
@@ -266,8 +266,7 @@ export class CubicSystemsScreenView extends ScreenView {
       ],
       {
         titleProperty: commonStrings.quantitiesStringProperty,
-        left: SCREEN_VIEW_MARGIN,
-        bottom: this.layoutBounds.maxY - SCREEN_VIEW_MARGIN,
+        leftBottomAnchor: new Vector2(SCREEN_VIEW_MARGIN, this.layoutBounds.maxY - SCREEN_VIEW_MARGIN),
       },
     );
     this.addChild(quantitiesPanel);
@@ -281,6 +280,26 @@ export class CubicSystemsScreenView extends ScreenView {
       maxWidth: CONTROL_PANEL_WIDTH + 2 * PANEL_ROW_SPACING,
     });
     this.addChild(controlColumnNode);
+
+    // ── Play area ─────────────────────────────────────────────────────────────
+    // Fit the cell between the two panels, so that neither covers an atom however
+    // large the cell and its atoms get. It is drawn beneath them all the same.
+    const playAreaBounds = new Bounds2(
+      quantitiesPanel.right + PANEL_ROW_SPACING,
+      SCREEN_VIEW_MARGIN,
+      controlColumnNode.left - PANEL_ROW_SPACING,
+      this.layoutBounds.maxY - SCREEN_VIEW_MARGIN,
+    );
+    this.cellNode = new CubicCellNode(model, Math.min(playAreaBounds.width, playAreaBounds.height), {
+      // The projection already centres the cell on this node's local origin, so
+      // translate rather than centre: a bounds-based centre would drift every
+      // time a rebuild changed the cell's extent.
+      translation: playAreaBounds.center,
+      cursor: "pointer",
+      ...AccessibleInteractiveOptions,
+      accessibleName: a11y.controls.cellRotationStringProperty,
+    });
+    this.insertChild(this.indexOfChild(quantitiesPanel), this.cellNode);
 
     const resetAllButton = new ResetAllButton({
       ...FLAT_RESET_ALL_BUTTON_OPTIONS,

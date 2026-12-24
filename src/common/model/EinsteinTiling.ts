@@ -467,7 +467,7 @@ function collectHats(cluster: Cluster, transform: Affine2D, depth: number, into:
  * Grows a patch of hats by repeated substitution.
  *
  * @param steps - substitution steps; 0 gives the four hats of a single H
- *   metatile, and each step multiplies the count by roughly 4
+ *   metatile, and each step multiplies the count by roughly 7
  * @param which - which of the four supertiles to expand; H gives the roundest
  *   patch and is what the screen's "auto-tile" button uses
  */
@@ -490,7 +490,7 @@ export type HatCounts = {
   readonly reflected: number;
   /** Unreflected copies. */
   readonly unreflected: number;
-  /** How many hats there are per reflected hat; approaches 7 as patches grow. */
+  /** How many hats there are per reflected hat; approaches φ⁴ + 1 ≈ 7.85 as patches grow. */
   readonly reflectionRatio: number;
 };
 

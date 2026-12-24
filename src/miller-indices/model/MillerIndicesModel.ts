@@ -105,16 +105,7 @@ export class MillerIndicesModel implements TModel {
     this.showFamilyProperty = new BooleanProperty(false);
 
     this.interceptsProperty = new DerivedProperty([this.planeIndicesProperty], interceptsFromIndices);
-    // The derivation ends on the plane actually selected. A drag always lands on
-    // a reduced triple, but a preset or typed (200) keeps its common factor, and
-    // the panel must not "reduce" it to (100) beside a readout that says (200).
-    this.derivationProperty = new DerivedProperty(
-      [this.interceptsProperty, this.planeIndicesProperty],
-      (intercepts, indices) => ({
-        ...derivePlaneIndices(intercepts),
-        indices,
-      }),
-    );
+    this.derivationProperty = new DerivedProperty([this.interceptsProperty], derivePlaneIndices);
 
     this.spacingProperty = new DerivedProperty([this.planeIndicesProperty], (indices) =>
       interplanarSpacing(indices, this.edgeLength),
@@ -157,6 +148,9 @@ export class MillerIndicesModel implements TModel {
    * Sets the plane from a dragged intercept. The handle reports a length along
    * the axis in units of the lattice constant; `null` means the student pulled
    * it into the "parallel to this axis" snap zone at the track's far end.
+   *
+   * The indices keep any common factor, so every stop on every track is its own
+   * plane: an intercept of 1/2 with the other axes parallel is (200), not (100).
    *
    * @returns whether the intercept was applied — false means the drag was
    *   refused because it would have left no plane at all.

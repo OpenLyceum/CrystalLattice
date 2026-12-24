@@ -12,20 +12,22 @@
  */
 
 import { Multilink, type UnknownMultilink } from "scenerystack/axon";
-import { Bounds2, roundSymmetric, Vector2 } from "scenerystack/dot";
+import { Bounds2, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { Circle, Node, type NodeOptions, Path } from "scenerystack/scenery";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import { MetatileType, type PlacedHat } from "../../common/model/EinsteinTiling.js";
-import { type PenroseRhombus, RhombusType } from "../../common/model/PenroseTiling.js";
+import {
+  EDGE_DIRECTION_COUNT,
+  edgeDirectionIndex,
+  type PenroseRhombus,
+  RhombusType,
+} from "../../common/model/PenroseTiling.js";
 import { defined } from "../../common/utils/defined.js";
 import { replaceChildren } from "../../common/view/replaceChildren.js";
 import { type AperiodicOrderModel, TilingMode } from "../model/AperiodicOrderModel.js";
 
 export type TilingNodeOptions = NodeOptions;
-
-/** Edge directions of a Penrose tiling all lie at multiples of 36°. */
-const ORIENTATION_COUNT = 5;
 
 export class TilingNode extends Node {
   private readonly model: AperiodicOrderModel;
@@ -123,21 +125,16 @@ export class TilingNode extends Node {
    * seeing five families of parallel edges is the most direct way to notice it.
    */
   private createOrientationOverlay(polygons: readonly PolygonEntry[], toView: (point: Vector2) => Vector2): Node[] {
-    const byDirection: Shape[] = Array.from({ length: ORIENTATION_COUNT }, () => new Shape());
+    const byDirection: Shape[] = Array.from({ length: EDGE_DIRECTION_COUNT }, () => new Shape());
 
     for (const entry of polygons) {
       for (let i = 0; i < entry.points.length; i++) {
         const from = defined(entry.points[i]);
         const to = defined(entry.points[(i + 1) % entry.points.length]);
-        const angle = Math.atan2(to.y - from.y, to.x - from.x);
-        // Edges come in antiparallel pairs, so fold the angle onto [0, π) before
-        // bucketing: an edge and its reverse belong to the same direction.
-        const folded = ((angle % Math.PI) + Math.PI) % Math.PI;
-        const bucket = roundSymmetric((folded * ORIENTATION_COUNT) / Math.PI) % ORIENTATION_COUNT;
 
         const a = toView(from);
         const b = toView(to);
-        defined(byDirection[bucket]).moveTo(a.x, a.y).lineTo(b.x, b.y);
+        defined(byDirection[edgeDirectionIndex(from, to)]).moveTo(a.x, a.y).lineTo(b.x, b.y);
       }
     }
 

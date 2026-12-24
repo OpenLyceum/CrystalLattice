@@ -23,7 +23,15 @@
  * actually changes, never on a redraw.
  */
 
-import { BooleanProperty, DerivedProperty, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
+import {
+  BooleanProperty,
+  DerivedProperty,
+  Emitter,
+  NumberProperty,
+  Property,
+  type ReadOnlyProperty,
+  type TReadOnlyProperty,
+} from "scenerystack/axon";
 import { Range, Vector2 } from "scenerystack/dot";
 import type { TModel } from "scenerystack/joist";
 import {
@@ -54,7 +62,6 @@ import {
 import {
   candidatePlacements,
   countTiles,
-  edgeLengthAfter,
   generatePenroseTiling,
   mergeIntoRhombi,
   type PenroseRhombus,
@@ -89,6 +96,14 @@ const INFLATION_RANGE = new Range(MIN_INFLATION_STEPS, MAX_INFLATION_STEPS);
 
 /** Slider range for the hat substitution depth. */
 const HAT_STEPS_RANGE = new Range(0, MAX_HAT_STEPS);
+
+/** What the transform works on: the points, and the k window that frames their peaks. */
+type DiffractionInput = {
+  /** The scatterers, trimmed to a disc where the patch is large enough to allow it. */
+  readonly scatterers: readonly Vector2[];
+  /** Half-width of the k window. It follows the structure's own shortest spacing. */
+  readonly kRange: number;
+};
 
 /** Radius of the periodic-lattice patch, in the same units as a Penrose seed. */
 const PERIODIC_PATCH_RADIUS = 0.5;
@@ -139,8 +154,8 @@ export class AperiodicOrderModel implements TModel {
   /** The diffraction pattern of the periodic comparison lattice. */
   public readonly comparisonDiffractionProperty: TReadOnlyProperty<DiffractionResult>;
 
-  /** The measured rotational symmetry order of the current pattern. */
-  public readonly symmetryOrderProperty: TReadOnlyProperty<number>;
+  /** The measured rotational symmetry order of the current pattern, or null when it shows none. */
+  public readonly symmetryOrderProperty: TReadOnlyProperty<number | null>;
 
   /** How many Bragg peaks the pattern shows. */
   public readonly peakCountProperty: TReadOnlyProperty<number>;
@@ -167,6 +182,15 @@ export class AperiodicOrderModel implements TModel {
 
   /** True while the last attempted drop is still being refused, for the feedback line. */
   public readonly placementRefusedProperty: BooleanProperty;
+
+  /** Fires on every refused drop, including one right after another. */
+  public readonly placementRefusedEmitter = new Emitter();
+
+  /**
+   * The active mode's points and k window as one value, so a change of structure
+   * runs the expensive transform once rather than once per ingredient.
+   */
+  private readonly diffractionInputProperty: ReadOnlyProperty<DiffractionInput>;
 
   public constructor() {
     this.modeProperty = new Property<TilingMode>(TilingMode.PENROSE);
@@ -208,44 +232,57 @@ export class AperiodicOrderModel implements TModel {
     );
     this.hatCountsProperty = new DerivedProperty([this.hatsProperty], countHats);
 
-    this.scatterersProperty = new DerivedProperty(
-      [this.modeProperty, this.rhombiProperty, this.hatsProperty, this.placedRhombiProperty],
-      (mode, rhombi, hats, placed): readonly Vector2[] => {
-        // A finite patch's *outline* shows up in its transform, so every mode
-        // trims to a disc: the pattern should report the tiling, not the shape
-        // of the piece that happened to be generated. The radius is a fraction
-        // of the patch's own extent, so the point count grows with each
-        // substitution instead of staying pinned to an absolute size.
-        if (mode === TilingMode.PENROSE) {
-          const vertices = tilingVertices(rhombi);
-          return circularSubset(vertices, patchRadius(vertices) * DIFFRACTION_PATCH_FRACTION);
+    // One input per source, so that a source that is not on screen can change
+    // without disturbing the active one. A finite patch's *outline* shows up in
+    // its transform, so every generated patch is trimmed to a disc: the pattern
+    // should report the tiling, not the shape of the piece that happened to be
+    // generated. The radius is a fraction of the patch's own extent, so the point
+    // count grows with each substitution instead of staying pinned to an absolute
+    // size.
+    const penroseInputProperty = new DerivedProperty([this.rhombiProperty], (rhombi) =>
+      // The Penrose edge shrinks by φ per inflation, so the window has to follow
+      // it, or the peaks march off the edge as the tiling grows.
+      diffractionInput(trimToDisc(tilingVertices(rhombi)), edgeLengthOf(rhombi)),
+    );
+    // Hats and hand-laid rhombi are built at unit edge and never rescaled, so
+    // their window is fixed.
+    const hatInputProperty = new DerivedProperty([this.hatsProperty], (hats) =>
+      diffractionInput(trimToDisc(hatPatchVertices(hats)), 1),
+    );
+    // No disc trim here. A hand-laid patch is small enough that discarding its
+    // outer ring would leave nothing — a single seed tile trims to zero points.
+    // Its outline dominates the transform either way, which is the honest answer
+    // to "how many tiles does long-range order take?": the pattern stays a blur
+    // until there are far more tiles than anyone will place by hand.
+    const placementInputProperty = new DerivedProperty([this.placedRhombiProperty], (placed) =>
+      diffractionInput(tilingVertices(placed), 1),
+    );
+    const periodicInput = diffractionInput(periodicLatticePoints(), PERIODIC_SPACING);
+
+    this.diffractionInputProperty = new DerivedProperty(
+      [this.modeProperty, penroseInputProperty, hatInputProperty, placementInputProperty],
+      (mode, penrose, hat, placement) => {
+        switch (mode) {
+          case TilingMode.PENROSE:
+            return penrose;
+          case TilingMode.EINSTEIN:
+            return hat;
+          case TilingMode.PLACEMENT:
+            return placement;
+          default:
+            return periodicInput;
         }
-        if (mode === TilingMode.EINSTEIN) {
-          const vertices = hatPatchVertices(hats);
-          return circularSubset(vertices, patchRadius(vertices) * DIFFRACTION_PATCH_FRACTION);
-        }
-        if (mode === TilingMode.PLACEMENT) {
-          // No disc trim here. Trimming exists so a generated patch's outline does
-          // not imprint on its transform, but a hand-laid patch is small enough
-          // that discarding its outer ring would leave nothing — a single seed
-          // tile trims to zero points. Its outline dominates the transform either
-          // way, which is the honest answer to "how many tiles does long-range
-          // order take?": the pattern stays a blur until there are far more tiles
-          // than anyone will place by hand.
-          return tilingVertices(placed);
-        }
-        return periodicLatticePoints();
       },
     );
+    this.scatterersProperty = new DerivedProperty([this.diffractionInputProperty], (input) => input.scatterers);
 
-    this.diffractionProperty = new DerivedProperty(
-      [this.scatterersProperty, this.modeProperty, this.inflationStepsProperty, this.hatStepsProperty],
-      (points, mode, steps) => computeDiffraction(points, kRangeFor(mode, steps), DIFFRACTION_RESOLUTION),
+    this.diffractionProperty = new DerivedProperty([this.diffractionInputProperty], ({ scatterers, kRange }) =>
+      computeDiffraction(scatterers, kRange, DIFFRACTION_RESOLUTION),
     );
 
     this.comparisonDiffractionProperty = new DerivedProperty([this.compareLatticeProperty], (compare) =>
       compare
-        ? computeDiffraction(periodicLatticePoints(), periodicKRange(), DIFFRACTION_RESOLUTION)
+        ? computeDiffraction(periodicInput.scatterers, periodicInput.kRange, DIFFRACTION_RESOLUTION)
         : computeDiffraction([], 1, 1),
     );
 
@@ -253,14 +290,24 @@ export class AperiodicOrderModel implements TModel {
       findPeaks(result, DIFFRACTION_PEAK_THRESHOLD),
     );
     this.peakCountProperty = new DerivedProperty([peaksProperty], (peaks) => peaks.length);
-    this.symmetryOrderProperty = new DerivedProperty([peaksProperty, this.diffractionProperty], (peaks, result) =>
-      measureSymmetryOrder(peaks, result.kRange),
+    // Derived from the peaks alone: they change exactly when the pattern does, and
+    // by then the points and the pattern they came from are already up to date.
+    this.symmetryOrderProperty = new DerivedProperty([peaksProperty], (peaks) =>
+      measureSymmetryOrder(this.scatterersProperty.value, this.diffractionProperty.value, peaks),
     );
 
     this.tooManyPointsProperty = new DerivedProperty(
       [this.scatterersProperty],
       (points) => points.length > MAX_RECOMMENDED_POINTS,
     );
+
+    // A refusal is about one shape on one board, so it stops being true as soon as
+    // either changes.
+    const clearRefusal = () => {
+      this.placementRefusedProperty.value = false;
+    };
+    this.selectedTileProperty.lazyLink(clearRefusal);
+    this.modeProperty.lazyLink(clearRefusal);
   }
 
   /** Applies one more substitution step to whichever tiling is on screen. */
@@ -289,6 +336,13 @@ export class AperiodicOrderModel implements TModel {
     }
   }
 
+  /** Whether there is a coarser tiling to step back to in the current mode. */
+  public canDeflate(): boolean {
+    return this.modeProperty.value === TilingMode.EINSTEIN
+      ? this.hatStepsProperty.value > HAT_STEPS_RANGE.min
+      : this.inflationStepsProperty.value > INFLATION_RANGE.min;
+  }
+
   /** Whether another substitution step is available in the current mode. */
   public canInflate(): boolean {
     return this.modeProperty.value === TilingMode.EINSTEIN
@@ -302,16 +356,18 @@ export class AperiodicOrderModel implements TModel {
    * Lays a tile down, if the matching rules allow it there.
    *
    * An illegal candidate is *refused* rather than placed and flagged. Letting one
-   * through would leave the patch in a state no Penrose tiling contains, and
-   * every later candidate would be judged against nonsense. Refusing keeps the
-   * patch a genuine partial Penrose tiling at every step, and the illegal slots
-   * stay visible on the board so a student can see what was on offer.
+   * through would leave a corner that no Penrose tiling contains, and every later
+   * candidate would be judged against nonsense. Refusing keeps every corner of
+   * the patch completable, and the illegal slots stay visible on the board so a
+   * student can see what was on offer. Completable corners do not guarantee that
+   * the whole patch extends to a Penrose tiling, which is how a dead end arises.
    *
    * @returns whether the tile was placed
    */
   public placeTile(candidate: PlacementCandidate): boolean {
     if (!candidate.legal || candidate.rhombus.type !== this.selectedTileProperty.value) {
       this.placementRefusedProperty.value = true;
+      this.placementRefusedEmitter.emit();
       return false;
     }
     this.placementRefusedProperty.value = false;
@@ -340,6 +396,9 @@ export class AperiodicOrderModel implements TModel {
   }
 
   public reset(): void {
+    // Hold the transform back until every Property has settled, so that Reset All
+    // runs it once at most.
+    this.diffractionInputProperty.setDeferred(true);
     this.modeProperty.reset();
     this.inflationStepsProperty.reset();
     this.hatStepsProperty.reset();
@@ -350,6 +409,7 @@ export class AperiodicOrderModel implements TModel {
     this.placedRhombiProperty.reset();
     this.selectedTileProperty.reset();
     this.placementRefusedProperty.reset();
+    this.diffractionInputProperty.setDeferred(false)?.();
   }
 
   /** The tilings are static; nothing advances with time. */
@@ -371,26 +431,20 @@ function periodicLatticePoints(): Vector2[] {
   return circularSubset(points, PERIODIC_PATCH_RADIUS);
 }
 
-/** k range that puts the first couple of orders of the lattice's peaks in frame. */
-function periodicKRange(): number {
-  return suggestedKRange(PERIODIC_SPACING, DIFFRACTION_PERIODS);
+/** Bundles scatterers with a window that keeps the first few orders of their peaks in frame. */
+function diffractionInput(scatterers: readonly Vector2[], shortestSpacing: number): DiffractionInput {
+  return { scatterers, kRange: suggestedKRange(shortestSpacing, DIFFRACTION_PERIODS) };
 }
 
-/**
- * The k range for the current mode. Each tiling has its own characteristic
- * length — the Penrose edge shrinks by φ per inflation — so the window has to
- * follow it, or the peaks march off the edge as the tiling grows.
- */
-function kRangeFor(mode: TilingMode, inflationSteps: number): number {
-  if (mode === TilingMode.PENROSE) {
-    return suggestedKRange(edgeLengthAfter(inflationSteps), DIFFRACTION_PERIODS);
-  }
-  if (mode === TilingMode.EINSTEIN || mode === TilingMode.PLACEMENT) {
-    // Both are built at unit edge and never rescaled as they grow, so the window
-    // is fixed rather than following an inflation depth.
-    return suggestedKRange(1, DIFFRACTION_PERIODS);
-  }
-  return periodicKRange();
+/** Keeps the middle of a generated patch, dropping the ring that carries its outline. */
+function trimToDisc(points: readonly Vector2[]): Vector2[] {
+  return circularSubset(points, patchRadius(points) * DIFFRACTION_PATCH_FRACTION);
+}
+
+/** The edge length shared by every rhombus of a tiling. */
+function edgeLengthOf(rhombi: readonly PenroseRhombus[]): number {
+  const [first] = rhombi;
+  return first === undefined ? 1 : first.vertices[0].distance(first.vertices[1]);
 }
 
 /** The radius of a point set about its centroid. */

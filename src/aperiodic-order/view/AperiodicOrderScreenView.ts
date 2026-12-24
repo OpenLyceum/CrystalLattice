@@ -9,14 +9,15 @@
  * pattern looks strange; it is that it looks *exactly as sharp* as the periodic
  * one and yet has a symmetry no periodic lattice can have. Toggling between two
  * views would let a student remember the first as blurrier than it was, so both
- * are on screen at once.
+ * are on screen at once. The notes sit underneath, and only the ones that are
+ * true of the structure on screen are shown.
  */
 
 import { DerivedProperty, Multilink, StringProperty, type TReadOnlyProperty } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { Bounds2, toFixed } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
-import { HBox, Node, Rectangle, RichText, Text, VBox } from "scenerystack/scenery";
+import { HBox, Node, type NodeOptions, Rectangle, RichText, Text, VBox } from "scenerystack/scenery";
 import { PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
@@ -39,10 +40,21 @@ import { type AperiodicOrderModel, isRhombusMode, TilingMode } from "../model/Ap
 import { AperiodicOrderScreenSummaryContent } from "./AperiodicOrderScreenSummaryContent.js";
 import { DiffractionNode } from "./DiffractionNode.js";
 import { PlacementNode } from "./PlacementNode.js";
+import { symmetryPhraseStringProperty } from "./symmetryStrings.js";
 import { TilingNode } from "./TilingNode.js";
 
 /** Height reserved at the bottom-right for the Reset All button. */
 const RESET_BUTTON_CLEARANCE = 60;
+
+/** A computed pattern is a picture to a screen reader: one labelled object with nothing inside. */
+const IMAGE_ROLE_OPTIONS: NodeOptions = {
+  tagName: "div",
+  ariaRole: "img",
+  accessibleNameBehavior: (_node, options, accessibleName) => {
+    options.ariaLabel = accessibleName;
+    return options;
+  },
+};
 
 export type AperiodicOrderScreenViewOptions = ScreenViewOptions & {
   preferences: CrystalLatticePreferencesModel;
@@ -62,7 +74,11 @@ export class AperiodicOrderScreenView extends ScreenView {
     const commonStrings = strings.getCommonStrings();
     const a11y = strings.getAperiodicOrderA11yStrings();
     const advancedVisibleProperty = preferences.showAdvancedReadoutsProperty;
-    const notApplicableProperty = commonStrings.notApplicableStringProperty;
+
+    const rhombusModeProperty = new DerivedProperty([model.modeProperty], isRhombusMode);
+    const penroseModeProperty = new DerivedProperty([model.modeProperty], (mode) => mode === TilingMode.PENROSE);
+    const einsteinModeProperty = new DerivedProperty([model.modeProperty], (mode) => mode === TilingMode.EINSTEIN);
+    const placementModeProperty = new DerivedProperty([model.modeProperty], (mode) => mode === TilingMode.PLACEMENT);
 
     this.addChild(
       new Rectangle(0, 0, this.layoutBounds.width, this.layoutBounds.height, {
@@ -93,37 +109,35 @@ export class AperiodicOrderScreenView extends ScreenView {
     // one of them is ever on screen, and sharing the frame keeps the play area a
     // fixed size as the student switches between the two ways in.
     const placementNode = new PlacementNode(model, tilingSize, {
-      accessibleName: a11y.controls.placementBoardStringProperty,
+      tagName: "div",
+      ariaRole: "group",
+      ariaLabel: a11y.controls.placementBoardStringProperty,
     });
     model.modeProperty.link((mode) => {
       tilingNode.visible = mode !== TilingMode.PLACEMENT;
       placementNode.visible = mode === TilingMode.PLACEMENT;
     });
 
-    const tilingFrame = new Node({
-      children: [tilingNode, placementNode],
-      // The tiling is centred on its own local origin, so translate the frame
-      // and clip to the square rather than fitting to bounds.
-      clipArea: Rectangle.bounds(
-        new Rectangle(-tilingSize / 2, -tilingSize / 2, tilingSize, tilingSize).bounds,
-      ).getShape(),
-    });
-
     const labelledTiling = new VBox({
       spacing: 4,
       children: [
         sectionLabel(screenStrings.realSpaceStringProperty),
-        new Node({ children: [tilingFrame], localBounds: tilingFrame.clipArea?.bounds ?? tilingFrame.bounds }),
+        // Both are centred on their own local origin, so lay the frame out as the
+        // square around it. The board's palette hangs below, outside the layout.
+        new Node({
+          children: [tilingNode, placementNode],
+          localBounds: Bounds2.point(0, 0).dilated(tilingSize / 2),
+        }),
       ],
     });
 
     const diffractionNode = new DiffractionNode(model.diffractionProperty, diffractionSize, {
+      ...IMAGE_ROLE_OPTIONS,
       accessibleName: a11y.controls.diffractionViewStringProperty,
-      tagName: "div",
     });
     const comparisonNode = new DiffractionNode(model.comparisonDiffractionProperty, diffractionSize, {
+      ...IMAGE_ROLE_OPTIONS,
       accessibleName: a11y.controls.compareLatticeStringProperty,
-      tagName: "div",
     });
     model.compareLatticeProperty.link((compare) => {
       comparisonNode.visible = compare;
@@ -140,15 +154,14 @@ export class AperiodicOrderScreenView extends ScreenView {
       ],
     });
 
-    this.addChild(
-      new HBox({
-        spacing: PANEL_ROW_SPACING * 2,
-        align: "top",
-        children: [labelledTiling, diffractionColumn],
-        left: SCREEN_VIEW_MARGIN,
-        top: panelTop,
-      }),
-    );
+    const playArea = new HBox({
+      spacing: PANEL_ROW_SPACING * 2,
+      align: "top",
+      children: [labelledTiling, diffractionColumn],
+      left: SCREEN_VIEW_MARGIN,
+      top: panelTop,
+    });
+    this.addChild(playArea);
 
     // ── Controls ──────────────────────────────────────────────────────────────
     const modeRadio = createRadioGroup(
@@ -191,12 +204,13 @@ export class AperiodicOrderScreenView extends ScreenView {
 
     // Inflation is capped so the direct-sum transform stays in its cheap regime;
     // disabling the button says so more clearly than a silent frame-rate cliff.
-    const updateInflateEnabled = () => {
+    const updateStepButtons = () => {
       inflateButton.enabled = model.canInflate();
+      deflateButton.enabled = model.canDeflate();
     };
-    model.modeProperty.link(updateInflateEnabled);
-    model.inflationStepsProperty.link(updateInflateEnabled);
-    model.hatStepsProperty.link(updateInflateEnabled);
+    model.modeProperty.link(updateStepButtons);
+    model.inflationStepsProperty.link(updateStepButtons);
+    model.hatStepsProperty.link(updateStepButtons);
 
     const undoButton = createTextButton(
       screenStrings.undoPlacementStringProperty,
@@ -264,57 +278,53 @@ export class AperiodicOrderScreenView extends ScreenView {
     // ── Live quantities ───────────────────────────────────────────────────────
     const quantitiesPanel = new DerivedQuantitiesPanel(
       [
-        // Rows that belong to another mode read "—" rather than showing a
-        // stale count from a tiling that is not on screen.
+        // Each row shows only in the modes it describes.
         {
           label: screenStrings.thickTilesStringProperty,
-          value: rhombiOnly(model, (counts) => `${counts.thick}`, notApplicableProperty),
+          value: new DerivedProperty([model.tileCountsProperty], (counts) => `${counts.thick}`),
+          visibleProperty: rhombusModeProperty,
         },
         {
           label: screenStrings.thinTilesStringProperty,
-          value: rhombiOnly(model, (counts) => `${counts.thin}`, notApplicableProperty),
+          value: new DerivedProperty([model.tileCountsProperty], (counts) => `${counts.thin}`),
+          visibleProperty: rhombusModeProperty,
         },
         {
           label: screenStrings.tileRatioStringProperty,
           value: new DerivedProperty(
-            [model.modeProperty, model.tileCountsProperty, notApplicableProperty],
-            (mode, counts, na) =>
-              isRhombusMode(mode) ? (Number.isFinite(counts.ratio) ? toFixed(counts.ratio, 4) : na) : na,
+            [model.tileCountsProperty, commonStrings.notApplicableStringProperty],
+            (counts, notApplicable) => (Number.isFinite(counts.ratio) ? toFixed(counts.ratio, 4) : notApplicable),
           ),
           valueFill: CrystalLatticeColors.successColorProperty,
+          visibleProperty: rhombusModeProperty,
         },
         {
           label: screenStrings.goldenRatioStringProperty,
           // A mathematical constant, so a fixed StringProperty rather than a
           // locale-driven or model-driven one.
           value: new StringProperty(toFixed(GOLDEN_RATIO, 4)),
+          visibleProperty: rhombusModeProperty,
         },
         {
           label: screenStrings.placedTilesStringProperty,
-          value: placementOnly(
-            model,
-            () => `${model.placedRhombiProperty.value.length}`,
-            model.placedRhombiProperty,
-            notApplicableProperty,
-          ),
+          value: new DerivedProperty([model.placedRhombiProperty], (placed) => `${placed.length}`),
+          visibleProperty: placementModeProperty,
         },
         {
           label: screenStrings.legalSlotsStringProperty,
-          value: placementOnly(
-            model,
-            () => `${model.legalSlotCountProperty.value}`,
-            model.legalSlotCountProperty,
-            notApplicableProperty,
-          ),
+          value: new DerivedProperty([model.legalSlotCountProperty], (count) => `${count}`),
           valueFill: CrystalLatticeColors.successColorProperty,
+          visibleProperty: placementModeProperty,
         },
         {
           label: screenStrings.hatCountStringProperty,
-          value: einsteinOnly(model, (counts) => `${counts.total}`, notApplicableProperty),
+          value: new DerivedProperty([model.hatCountsProperty], (counts) => `${counts.total}`),
+          visibleProperty: einsteinModeProperty,
         },
         {
           label: screenStrings.reflectedCountStringProperty,
-          value: einsteinOnly(model, (counts) => `${counts.reflected}`, notApplicableProperty),
+          value: new DerivedProperty([model.hatCountsProperty], (counts) => `${counts.reflected}`),
+          visibleProperty: einsteinModeProperty,
         },
         {
           label: screenStrings.pointCountStringProperty,
@@ -327,7 +337,10 @@ export class AperiodicOrderScreenView extends ScreenView {
         },
         {
           label: screenStrings.symmetryOrderStringProperty,
-          value: new DerivedProperty([model.symmetryOrderProperty], (order) => `${order}`),
+          value: new DerivedProperty(
+            [model.symmetryOrderProperty, screenStrings.symmetryNotDeterminedStringProperty],
+            (order, notDetermined) => (order === null ? notDetermined : `${order}`),
+          ),
           valueFill: CrystalLatticeColors.warningColorProperty,
         },
       ],
@@ -378,30 +391,42 @@ export class AperiodicOrderScreenView extends ScreenView {
     });
     this.addChild(placementFeedback);
 
-    // ── The historical hook ───────────────────────────────────────────────────
+    // ── Notes ─────────────────────────────────────────────────────────────────
     // Shechtman's measurement is what turns this screen from a geometry puzzle
-    // into physics, so the note lives beside the pattern it describes.
-    const notes = new CrystalLatticePanel(
-      new VBox({
-        align: "left",
-        spacing: 6,
-        children: [
-          wrappedNote(screenStrings.forbiddenNoteStringProperty),
-          wrappedNote(screenStrings.shechtmanNoteStringProperty),
-          wrappedNote(screenStrings.hatSpectreNoteStringProperty),
-        ],
-      }),
-    );
+    // into physics, but it belongs to the ten-fold pattern alone, so each note
+    // appears only beside the structure it is true of. Hand placement has its own
+    // feedback line in this space.
+    const notesWidth = this.layoutBounds.width - CONTROL_PANEL_WIDTH - 5 * SCREEN_VIEW_MARGIN;
+    const notes = new VBox({
+      align: "left",
+      spacing: 6,
+      children: [
+        wrappedNote(
+          screenStrings.forbiddenNoteStringProperty,
+          notesWidth,
+          new DerivedProperty(
+            [model.modeProperty],
+            (mode) => mode === TilingMode.PENROSE || mode === TilingMode.PERIODIC,
+          ),
+        ),
+        wrappedNote(screenStrings.shechtmanNoteStringProperty, notesWidth, penroseModeProperty),
+        wrappedNote(screenStrings.hatSpectreNoteStringProperty, notesWidth, einsteinModeProperty),
+      ],
+      left: SCREEN_VIEW_MARGIN,
+      top: playArea.bottom + 2 * PANEL_ROW_SPACING,
+      maxHeight: this.layoutBounds.maxY - SCREEN_VIEW_MARGIN - playArea.bottom - 2 * PANEL_ROW_SPACING,
+    });
+    this.addChild(notes);
 
     this.addChild(
       new VBox({
         align: "left",
         spacing: CONTROL_COLUMN_SPACING,
-        children: [controlsPanel, quantitiesPanel, notes],
+        children: [controlsPanel, quantitiesPanel],
         right: this.layoutBounds.maxX - SCREEN_VIEW_MARGIN,
         top: SCREEN_VIEW_MARGIN,
         maxWidth: CONTROL_PANEL_WIDTH + 2 * PANEL_ROW_SPACING,
-        // Stop short of the Reset All button's corner so the notes never sit
+        // Stop short of the Reset All button's corner so the readouts never sit
         // underneath it.
         maxHeight: this.layoutBounds.height - 3 * SCREEN_VIEW_MARGIN - RESET_BUTTON_CLEARANCE,
       }),
@@ -438,15 +463,18 @@ export class AperiodicOrderScreenView extends ScreenView {
     );
 
     // ── Accessibility: context responses ──────────────────────────────────────
+    const symmetryPhraseProperty = symmetryPhraseStringProperty(model.symmetryOrderProperty);
     const tilingUtterance = new Utterance();
     const tilingMultilink = Multilink.lazyMultilink(
-      [model.modeProperty, model.inflationStepsProperty, model.hatStepsProperty],
-      (mode) => {
-        if (mode === TilingMode.PLACEMENT) {
+      // The pattern itself, not the mode and step count behind it: by the time it
+      // changes, the numbers read below are already the new ones.
+      [model.diffractionProperty],
+      () => {
+        if (model.modeProperty.value === TilingMode.PLACEMENT) {
           return;
         }
         tilingUtterance.alert = StringUtils.fillIn(a11y.responses.tilingUpdatedStringProperty.value, {
-          symmetry: model.symmetryOrderProperty.value,
+          symmetry: symmetryPhraseProperty.value,
           peaks: model.peakCountProperty.value,
         });
         this.addAccessibleContextResponse(tilingUtterance);
@@ -466,19 +494,19 @@ export class AperiodicOrderScreenView extends ScreenView {
     };
     model.placedRhombiProperty.lazyLink(onPlacedChange);
 
-    const onRefusedChange = (refused: boolean) => {
-      if (refused) {
-        placementUtterance.alert = screenStrings.illegalPlacementStringProperty.value;
-        this.addAccessibleContextResponse(placementUtterance);
-      }
+    // The emitter rather than the flag, so that a second refusal in a row speaks too.
+    const onRefused = () => {
+      placementUtterance.alert = screenStrings.illegalPlacementStringProperty.value;
+      this.addAccessibleContextResponse(placementUtterance);
     };
-    model.placementRefusedProperty.lazyLink(onRefusedChange);
+    model.placementRefusedEmitter.addListener(onRefused);
 
     this.addDisposable({
       dispose: () => {
         tilingMultilink.dispose();
         model.placedRhombiProperty.unlink(onPlacedChange);
-        model.placementRefusedProperty.unlink(onRefusedChange);
+        model.placementRefusedEmitter.removeListener(onRefused);
+        symmetryPhraseProperty.dispose();
       },
     });
   }
@@ -489,46 +517,6 @@ export class AperiodicOrderScreenView extends ScreenView {
   }
 }
 
-/**
- * A tile-count readout that blanks out unless rhombi are on screen. Both the
- * inflated tiling and the hand-placed patch qualify: the thick:thin ratio means
- * the same thing either way, and watching it sit far from φ on a patch of a dozen
- * hand-laid tiles is worth as much as watching it converge on a patch of a
- * thousand.
- */
-function rhombiOnly(
-  model: AperiodicOrderModel,
-  format: (counts: ReturnType<typeof model.tileCountsProperty.get>) => string,
-  notApplicable: TReadOnlyProperty<string>,
-): TReadOnlyProperty<string> {
-  return new DerivedProperty([model.modeProperty, model.tileCountsProperty, notApplicable], (mode, counts, na) =>
-    isRhombusMode(mode) ? format(counts) : na,
-  );
-}
-
-/** A hand-placement readout that blanks out unless the board is on screen. */
-function placementOnly(
-  model: AperiodicOrderModel,
-  format: () => string,
-  dependency: TReadOnlyProperty<unknown>,
-  notApplicable: TReadOnlyProperty<string>,
-): TReadOnlyProperty<string> {
-  return new DerivedProperty([model.modeProperty, dependency, notApplicable], (mode, _dep, na) =>
-    mode === TilingMode.PLACEMENT ? format() : na,
-  );
-}
-
-/** A hat-count readout that blanks out unless the hat patch is on screen. */
-function einsteinOnly(
-  model: AperiodicOrderModel,
-  format: (counts: ReturnType<typeof model.hatCountsProperty.get>) => string,
-  notApplicable: TReadOnlyProperty<string>,
-): TReadOnlyProperty<string> {
-  return new DerivedProperty([model.modeProperty, model.hatCountsProperty, notApplicable], (mode, counts, na) =>
-    mode === TilingMode.EINSTEIN ? format(counts) : na,
-  );
-}
-
 /** A small caption over one half of the play area. */
 function sectionLabel(labelProperty: TReadOnlyProperty<string>): Text {
   return new Text(labelProperty, {
@@ -537,12 +525,16 @@ function sectionLabel(labelProperty: TReadOnlyProperty<string>): Text {
   });
 }
 
-/** One of the explanatory notes, wrapped to the control column's width. */
-function wrappedNote(textProperty: TReadOnlyProperty<string>): RichText {
+/** One of the explanatory notes, wrapped to the width under the play area. */
+function wrappedNote(
+  textProperty: TReadOnlyProperty<string>,
+  lineWrap: number,
+  visibleProperty: TReadOnlyProperty<boolean>,
+): RichText {
   return new RichText(textProperty, {
-    font: new PhetFont(READOUT_FONT_SIZE - 2),
+    font: new PhetFont(READOUT_FONT_SIZE),
     fill: CrystalLatticeColors.textColorProperty,
-    lineWrap: CONTROL_PANEL_WIDTH,
-    opacity: 0.9,
+    lineWrap,
+    visibleProperty,
   });
 }

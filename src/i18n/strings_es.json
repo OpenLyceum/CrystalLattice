@@ -41,6 +41,7 @@
     "gamma": "γ",
     "centeredBasis": "Segundo átomo en el centro de la celda",
     "primitiveCell": "Celda primitiva",
+    "conventionalCell": "Celda convencional",
     "wignerSeitzCell": "Celda de Wigner–Seitz",
     "bisectors": "Construcción con mediatrices",
     "coordinationShell": "Capa de vecinos más próximos",
@@ -72,6 +73,9 @@
     "touchingRelation": "Condición de contacto",
     "touchingRadius": "Radio de contacto",
     "packingFactor": "Factor de empaquetamiento APF",
+    "spheres": "Esferas",
+    "spheresOverlapping": "Se solapan (no físico)",
+    "spheresSeparate": "Sin solapamiento",
     "identifyElement": "Identificar el elemento",
     "element": "Elemento",
     "computedDensity": "Densidad calculada",
@@ -96,13 +100,17 @@
     "sequence": "Secuencia de apilamiento",
     "idealRatio": "c/a ideal",
     "stackingType": "Apilamiento",
+    "layerTypes": "Tipos de capa (h, c)",
     "interlayerSpacing": "Separación entre capas",
     "realCrystals": "Metales HCP reales",
+    "nearIdeal": "{{value}} (casi ideal)",
     "showLabels": "Etiquetar las capas A, B, C",
     "types": {
       "hcp": "HCP (ABAB…)",
       "fcc": "FCC (ABCABC…)",
-      "mixed": "Falla de apilamiento",
+      "rhombohedral": "Romboédrico, no cúbico",
+      "mixed": "Apilamiento mixto (h y c)",
+      "undetermined": "Indeterminado (AB)",
       "invalid": "No compacto",
       "custom": "Personalizada"
     }
@@ -120,7 +128,7 @@
     "stepCleared": "3. Convertidos a enteros",
     "stepReduced": "4. Índices de Miller",
     "interplanarSpacing": "Distancia interplanar d",
-    "planarDensity": "Densidad planar",
+    "planarDensity": "Densidad planar (FCC, a = {{edge}} nm)",
     "family": "Familia equivalente",
     "familySize": "Miembros",
     "showNormal": "Mostrar la dirección normal [hkl]",
@@ -148,6 +156,7 @@
     "diffraction": "Patrón de difracción",
     "realSpace": "Espacio real",
     "symmetryOrder": "Orden de simetría",
+    "symmetryNotDetermined": "Indeterminado",
     "peakCount": "Picos de Bragg",
     "pointCount": "Dispersores",
     "compareLattice": "Comparar con una red periódica",
@@ -177,6 +186,7 @@
         "gammaSlider": "Ángulo entre los dos vectores primitivos",
         "centeredBasis": "Colocar un segundo átomo en el centro de cada celda",
         "primitiveCell": "Sombrear la celda unidad primitiva",
+        "conventionalCell": "Sombrear la celda unidad convencional, que contiene dos puntos de la red",
         "wignerSeitzCell": "Mostrar la celda de Wigner-Seitz",
         "bisectors": "Mostrar las mediatrices usadas para construir la celda de Wigner-Seitz",
         "coordinationShell": "Mostrar una circunferencia que pasa por los vecinos más próximos",
@@ -195,6 +205,7 @@
         "interactionHint": "Elige una estructura, arrastra el deslizador del radio atómico hasta que las esferas apenas se toquen y observa cómo el factor de empaquetamiento alcanza su máximo."
       },
       "currentDetails": "La estructura es {{structure}}, con una arista de celda de {{edge}} nanómetros y un radio atómico de {{radius}} nanómetros. Hay {{atoms}} átomos por celda, cada uno con {{coordination}} vecinos más próximos, y el factor de empaquetamiento es {{apf}}.",
+      "overlapWarning": "Las esferas se solapan, algo imposible para esferas rígidas reales.",
       "controls": {
         "structureSelector": "Elegir la estructura cúbica",
         "cellEdgeSlider": "Longitud de la arista de la celda cúbica",
@@ -242,6 +253,7 @@
         "interceptA": "Dónde corta el plano al eje a",
         "interceptB": "Dónde corta el plano al eje b",
         "interceptC": "Dónde corta el plano al eje c",
+        "interceptParallel": "paralelo a este eje",
         "showNormal": "Mostrar la dirección perpendicular al plano actual",
         "showFamily": "Mostrar todos los planos equivalentes a este bajo simetría cúbica",
         "cellRotation": "Celda unidad cúbica; arrastra o usa las flechas para rotarla",
@@ -254,13 +266,16 @@
     },
     "aperiodicOrder": {
       "screenSummary": {
-        "playArea": "El área de juego muestra un teselado aperiódico a la izquierda y su patrón de difracción calculado a la derecha. El teselado se construye con los dos rombos de Penrose o con copias de la única tesela sombrero.",
-        "controlArea": "El área de control alterna entre las teselas de Penrose, la tesela einstein y una red periódica de comparación, hace crecer el teselado un paso de sustitución cada vez, activa superposiciones y tiene un botón de Reiniciar todo.",
-        "interactionHint": "Haz crecer el teselado unos pasos y compara su patrón de difracción con el de la red periódica: ambos tienen picos nítidos, pero solo los del teselado tienen simetría decagonal."
+        "playArea": "El área de juego muestra una estructura de puntos a la izquierda y su patrón de difracción calculado a la derecha. La estructura es un teselado de los dos rombos de Penrose, un grupo de copias de la única tesela sombrero, una red cuadrada periódica o un tablero donde colocas rombos de Penrose a mano.",
+        "controlArea": "El área de control alterna entre las teselas de Penrose, la tesela einstein, una red periódica de comparación y la colocación de teselas a mano. También hace crecer un teselado un paso de sustitución cada vez, deshace o borra las teselas colocadas a mano, activa superposiciones y tiene un botón de Reiniciar todo.",
+        "interactionHint": "Haz crecer el teselado de Penrose unos pasos y compara su patrón de difracción con el de la red periódica: ambos tienen picos nítidos, pero el de Penrose tiene una simetría decagonal que ninguna red periódica puede tener."
       },
-      "currentDetails": "El teselado tiene {{tiles}} teselas tras {{steps}} pasos de sustitución. Su patrón de difracción tiene {{peaks}} picos de Bragg con simetría rotacional de orden {{symmetry}}.",
+      "currentDetails": "El teselado tiene {{tiles}} teselas tras {{steps}} pasos de sustitución. Su patrón de difracción tiene {{peaks}} picos de Bragg y {{symmetry}}.",
+      "currentDetailsPeriodic": "La red cuadrada periódica tiene {{points}} puntos de red. Su patrón de difracción tiene {{peaks}} picos de Bragg y {{symmetry}}.",
+      "symmetryFold": "simetría rotacional de orden {{order}}",
+      "symmetryNotDetermined": "ninguna simetría rotacional clara",
       "controls": {
-        "modeSelector": "Elegir entre las teselas de Penrose, la tesela einstein y una red periódica",
+        "modeSelector": "Elegir entre las teselas de Penrose, la tesela einstein, una red periódica y colocar teselas a mano",
         "inflate": "Subdividir cada tesela, haciendo crecer el teselado un paso de sustitución",
         "deflate": "Volver al teselado anterior, más grueso",
         "highlightOrientations": "Resaltar las cinco direcciones que toman las aristas de las teselas",
@@ -271,13 +286,13 @@
         "placementBoard": "Tablero de teselas de Penrose colocadas a mano, con un hueco marcado en cada lugar donde podría ir la siguiente",
         "paletteThick": "Rombo grueso; arrástralo a un hueco, o selecciónalo y activa un hueco",
         "paletteThin": "Rombo delgado; arrástralo a un hueco, o selecciónalo y activa un hueco",
-        "legalSlot": "Hueco válido; actívalo para colocar aquí la tesela seleccionada",
-        "illegalSlot": "Hueco prohibido; las formas encajan pero las reglas de emparejamiento no permiten esta esquina",
+        "legalSlot": "Hueco {{number}} de {{total}}, válido, a {{x}} en horizontal y {{y}} en vertical del centro del tablero; actívalo para colocar aquí la tesela seleccionada",
+        "illegalSlot": "Hueco {{number}} de {{total}}, prohibido, a {{x}} en horizontal y {{y}} en vertical del centro del tablero; las formas encajan pero las reglas de emparejamiento no permiten esta esquina",
         "undoPlacement": "Retirar la última tesela colocada",
         "clearPlacements": "Retirar todas las teselas colocadas a mano y empezar de nuevo con una"
       },
       "responses": {
-        "tilingUpdated": "Teselado actualizado: simetría de difracción de orden {{symmetry}}, {{peaks}} picos de Bragg.",
+        "tilingUpdated": "Patrón actualizado: {{symmetry}}, {{peaks}} picos de Bragg.",
         "tilePlaced": "{{placed}} teselas colocadas, {{legal}} huecos válidos restantes."
       },
       "currentDetailsPlacement": "Has colocado {{tiles}} teselas a mano: {{thick}} gruesas y {{thin}} delgadas. En el tablero hay {{legal}} huecos válidos y {{forbidden}} prohibidos."

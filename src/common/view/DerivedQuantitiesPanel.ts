@@ -10,6 +10,7 @@
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
+import type { Vector2 } from "scenerystack/dot";
 import { optionize } from "scenerystack/phet-core";
 import { HBox, type Node, type TColor, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
@@ -21,6 +22,9 @@ import {
   READOUT_FONT_SIZE,
 } from "../../CrystalLatticeConstants.js";
 import { CrystalLatticePanel, type CrystalLatticePanelOptions } from "../CrystalLatticePanel.js";
+
+/** Widest a row's label may get, as a fraction of the panel's content width. */
+const MAX_LABEL_FRACTION = 0.72;
 
 /** One label/value row. */
 export type QuantityRow = {
@@ -39,6 +43,12 @@ type SelfOptions = {
   titleProperty?: TReadOnlyProperty<string> | null;
   /** Total panel content width in pixels. */
   contentWidth?: number;
+  /**
+   * Where the panel's bottom-left corner stays, in its parent's coordinates, or
+   * null to leave placement to the caller. Rows come and go with the mode and the
+   * preferences, so a position set once would let the panel grow off the screen.
+   */
+  leftBottomAnchor?: Vector2 | null;
 };
 
 export type DerivedQuantitiesPanelOptions = SelfOptions & CrystalLatticePanelOptions;
@@ -49,6 +59,7 @@ export class DerivedQuantitiesPanel extends CrystalLatticePanel {
       {
         titleProperty: null,
         contentWidth: CONTROL_PANEL_WIDTH,
+        leftBottomAnchor: null,
       },
       providedOptions,
     );
@@ -70,6 +81,13 @@ export class DerivedQuantitiesPanel extends CrystalLatticePanel {
     }
 
     super(new VBox({ align: "left", spacing: PANEL_ROW_SPACING, children }), options);
+
+    const anchor = options.leftBottomAnchor;
+    if (anchor !== null) {
+      this.localBoundsProperty.link(() => {
+        this.leftBottom = anchor;
+      });
+    }
   }
 }
 
@@ -87,7 +105,7 @@ function createRow(row: QuantityRow, contentWidth: number): Node {
   const labelText = new Text(row.label, {
     font: new PhetFont(READOUT_FONT_SIZE),
     fill: CrystalLatticeColors.textColorProperty,
-    maxWidth: contentWidth * 0.6,
+    maxWidth: contentWidth * MAX_LABEL_FRACTION,
   });
 
   return new HBox({

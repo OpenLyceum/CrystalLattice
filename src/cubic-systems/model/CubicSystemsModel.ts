@@ -58,8 +58,15 @@ export class CubicSystemsModel implements TModel {
   /** Whether each atom shows the fraction of it this cell owns. */
   public readonly showSharingProperty: BooleanProperty;
 
-  /** Which tabulated element the density comparison is against, or null for none. */
+  /**
+   * Which tabulated element the density comparison is against, or null for none.
+   * Set it through {@link selectElement}. It clears itself as soon as the cell
+   * stops being that element's.
+   */
   public readonly selectedElementProperty: Property<ReferenceElement | null>;
+
+  /** True while {@link loadElement} is part-way through adopting an element's cell. */
+  private isLoadingElement = false;
 
   /** The conventional cell's atoms, in fractional coordinates. */
   public readonly cellAtomsProperty: TReadOnlyProperty<readonly CellAtom[]>;
@@ -121,6 +128,16 @@ export class CubicSystemsModel implements TModel {
       [this.structureProperty, this.edgeLengthProperty],
       (structure, edge) => identifyElement(structure, edge),
     );
+
+    // Editing the structure or the edge leaves the element's own cell, so its
+    // measured density is no longer the right thing to compare with.
+    const clearStaleElement = () => {
+      if (!this.isLoadingElement) {
+        this.selectedElementProperty.value = null;
+      }
+    };
+    this.structureProperty.lazyLink(clearStaleElement);
+    this.edgeLengthProperty.lazyLink(clearStaleElement);
   }
 
   /** Sets r to the value at which hard spheres just touch, for the current structure. */
@@ -128,16 +145,31 @@ export class CubicSystemsModel implements TModel {
     this.atomRadiusProperty.value = ATOM_RADIUS_RANGE.constrainValue(this.touchingRadiusProperty.value);
   }
 
+  /** Loads an element for comparison, or drops the comparison and leaves the cell as it is. */
+  public selectElement(element: ReferenceElement | null): void {
+    if (element === null) {
+      this.selectedElementProperty.value = null;
+    } else {
+      this.loadElement(element);
+    }
+  }
+
   /**
    * Loads a tabulated element: adopts its structure and lattice constant, and
    * sets the radius to touching, so the density readout can be compared against
    * the measured value straight away.
+   *
+   * The structure goes last, because the view announces a structure change
+   * together with the packing factor, which needs the final edge and radius.
    */
-  public loadElement(element: ReferenceElement): void {
+  private loadElement(element: ReferenceElement): void {
+    const edge = CELL_EDGE_RANGE.constrainValue(element.latticeConstantNm);
+    this.isLoadingElement = true;
+    this.edgeLengthProperty.value = edge;
+    this.atomRadiusProperty.value = ATOM_RADIUS_RANGE.constrainValue(touchingRadius(element.structure, edge));
     this.structureProperty.value = element.structure;
-    this.edgeLengthProperty.value = CELL_EDGE_RANGE.constrainValue(element.latticeConstantNm);
     this.selectedElementProperty.value = element;
-    this.snapRadiusToTouching();
+    this.isLoadingElement = false;
   }
 
   /** Every tabulated element, for the comparison combo box. */

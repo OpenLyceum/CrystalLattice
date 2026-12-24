@@ -17,10 +17,9 @@
  * 1, 1/2, 1/3, 1/4, ∥ instead puts the reciprocals the derivation panel is about
  * directly under the pointer. The stops *are* the lesson.
  *
- * A drag therefore always lands on a *reduced* triple. (200) cannot be dragged
- * to, because an intercept of 1/2 with the other axes parallel reduces to (100) —
- * the common factor a plane's indices may carry is simply not in the intercepts.
- * That is why (200) stays a preset button with a note beside it.
+ * Every stop is its own plane. An intercept of 1/2 with the other axes parallel is
+ * (200), not (100): the common factor a plane's indices may carry says how closely
+ * the planes are spaced, so it is kept rather than divided out.
  *
  * ── Why the handles are not rebuilt ───────────────────────────────────────────
  * {@link Projected3DNode} rebuilds its content on every camera frame, so a handle
@@ -33,7 +32,7 @@ import { Multilink, type TReadOnlyProperty, type UnknownMultilink } from "scener
 import { Vector2, Vector3 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { Circle, DragListener, KeyboardListener, Node, Path, Text, type TInputListener } from "scenerystack/scenery";
-import { ArrowNode, PhetFont } from "scenerystack/scenery-phet";
+import { AccessibleInteractiveOptions, ArrowNode, PhetFont } from "scenerystack/scenery-phet";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import {
   HEADING_FONT_SIZE,
@@ -44,7 +43,7 @@ import {
 } from "../../CrystalLatticeConstants.js";
 import CrystalLatticeHotkeyData from "../../common/CrystalLatticeHotkeyData.js";
 import { cellCorners, cellEdgeIndices } from "../../common/model/CubicCell.js";
-import type { IndexTriple } from "../../common/model/MillerIndices.js";
+import type { IndexTriple, Rational } from "../../common/model/MillerIndices.js";
 import { planePolygonInCell } from "../../common/model/MillerIndices.js";
 import type { Projection3D } from "../../common/model/Projection3D.js";
 import { defined } from "../../common/utils/defined.js";
@@ -96,6 +95,14 @@ const INTERCEPT_STOPS: ReadonlyArray<number | null> = (() => {
   return [...magnitudes.map((magnitude) => -magnitude), ...[...magnitudes].reverse(), null];
 })();
 
+/** Which stop an intercept sits on. One that is not on the track can only be the parallel one. */
+function stopIndexOf(intercept: Rational | null): number {
+  const index = INTERCEPT_STOPS.findIndex(
+    (stop) => stop !== null && intercept !== null && Math.abs(stop - intercept.value) < 1e-6,
+  );
+  return index === -1 ? INTERCEPT_STOPS.length - 1 : index;
+}
+
 /** Where a stop sits along its axis, in cell edges. */
 function stopPosition(stop: number | null): number {
   return stop === null ? PARALLEL_INTERCEPT_POSITION : stop;
@@ -105,6 +112,8 @@ export type MillerCellNodeOptions = Projected3DNodeOptions;
 
 export class MillerCellNode extends Projected3DNode {
   private readonly model: MillerIndicesModel;
+  /** What a handle's value text says at the "parallel" stop. */
+  private readonly parallelTextProperty: TReadOnlyProperty<string>;
   private readonly modelMultilink: UnknownMultilink;
 
   /** Persistent, so a drag survives the rebuilds the camera triggers. */
@@ -124,6 +133,8 @@ export class MillerCellNode extends Projected3DNode {
 
     super(modelScale, [], providedOptions);
     this.model = model;
+    this.parallelTextProperty =
+      StringManager.getInstance().getMillerIndicesA11yStrings().controls.interceptParallelStringProperty;
 
     const a11y = StringManager.getInstance().getMillerIndicesA11yStrings();
     const interceptNames = [
@@ -152,6 +163,7 @@ export class MillerCellNode extends Projected3DNode {
         model.directionIndicesProperty,
         model.showNormalProperty,
         model.showFamilyProperty,
+        this.parallelTextProperty,
       ],
       () => this.rebuild(),
     );
@@ -217,6 +229,11 @@ export class MillerCellNode extends Projected3DNode {
       // A parallel intercept is a different kind of answer from a numeric one,
       // so the handle says so by going hollow rather than only by moving.
       handle.fill = intercept === null ? null : this.axisColor(axis);
+      handle.setPDOMAttribute("aria-valuenow", stopIndexOf(intercept));
+      handle.setPDOMAttribute(
+        "aria-valuetext",
+        intercept === null ? this.parallelTextProperty.value : intercept.toString(),
+      );
     }
 
     this.directionHandle.visible = !isPlaneMode;
@@ -236,12 +253,15 @@ export class MillerCellNode extends Projected3DNode {
       stroke: CrystalLatticeColors.textColorProperty,
       lineWidth: 2,
       cursor: "pointer",
+      ...AccessibleInteractiveOptions,
+      // A slider tells a screen reader both that the arrow keys act here and what
+      // the current value is; positionHandles() keeps that value up to date.
+      ariaRole: "slider",
       accessibleName,
-      // A plain Node needs these to be reachable by keyboard at all.
-      tagName: "div",
-      focusable: true,
       focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
     });
+    handle.setPDOMAttribute("aria-valuemin", 0);
+    handle.setPDOMAttribute("aria-valuemax", INTERCEPT_STOPS.length - 1);
     handle.touchArea = handle.localBounds.dilated(HANDLE_TOUCH_DILATION);
     handle.mouseArea = handle.localBounds.dilated(HANDLE_MOUSE_DILATION);
 
@@ -282,12 +302,7 @@ export class MillerCellNode extends Projected3DNode {
 
   /** Moves an intercept by one stop, or to either end of its track. */
   private stepIntercept(axis: AxisIndex, keysPressed: string): void {
-    const current = this.model.interceptsProperty.value[axis];
-    const index = INTERCEPT_STOPS.findIndex((candidate) =>
-      candidate === null ? current === null : current !== null && Math.abs(candidate - current.value) < 1e-6,
-    );
-    // An intercept that is not on the track can only be the parallel one.
-    const from = index === -1 ? INTERCEPT_STOPS.length - 1 : index;
+    const from = stopIndexOf(this.model.interceptsProperty.value[axis]);
 
     const target =
       keysPressed === "home"
@@ -332,9 +347,8 @@ export class MillerCellNode extends Projected3DNode {
       stroke: CrystalLatticeColors.textColorProperty,
       lineWidth: 2,
       cursor: "pointer",
+      ...AccessibleInteractiveOptions,
       accessibleName,
-      tagName: "div",
-      focusable: true,
       focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
     });
     handle.touchArea = handle.localBounds.dilated(HANDLE_TOUCH_DILATION);

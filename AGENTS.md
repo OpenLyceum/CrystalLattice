@@ -79,7 +79,8 @@ Every screen ships all three layers: a `*ScreenSummaryContent` with a **live** `
 derived from model Properties, an `accessibleName` on every interactive node, and an explicit
 `pdomOrder` with Reset All last. The `ControlFactory` helpers take `accessibleName` as a **required**
 argument, so a missing one is a compile error rather than a silent gap. Draggable plain Nodes also
-need `tagName: "div"` and `focusable: true`.
+spread `AccessibleInteractiveOptions`, which gives them a role and an `aria-label`; the Miller intercept
+handles use the slider role with value text.
 
 A11y strings live under the `a11y` key per screen in each locale JSON, reached through
 `StringManager.get{Screen}A11yStrings()`. Full convention: [Baton/ACCESSIBILITY.md](https://github.com/OpenLyceum/Baton/blob/main/ACCESSIBILITY.md).
@@ -128,17 +129,19 @@ student drags into the unphysical regime and the APF follows them there. `sphere
 
 I(0) = N² swamps the Bragg peaks; `FORWARD_PEAK_EXCLUSION` keeps it out of the normalization and the
 peak search. And a patch's *outline* imprints on its transform, so `circularSubset` runs first.
-`measureSymmetryOrder`'s tolerance is tied to the k-grid step — loosening it lets a spurious 11-fold
-match beat the genuine 10-fold one.
+The excluded disc widens for small patches (`beamStopRadiusFor`), whose central lobe is broad.
+`measureSymmetryOrder` evaluates the intensity at rotated k from the scatterers, not from the grid
+peaks, and tests every multiple of 2π/n: a single-turn test lets a spurious 11- or 12-fold match beat
+the genuine 10-fold one in small patches. It returns `null` when only the automatic I(k) = I(−k)
+two-fold is present.
 
 ### Screen 4's intercept handles snap to unit fractions
 
 The plane (hkl) nearest the origin cuts the a axis at exactly 1/h, so the only intercepts a drawable
 plane can have are ±1/n up to `MAX_MILLER_INDEX`, plus "parallel". The handles have a stop at each,
-and a free continuous track would let two innocuous drags produce (9 8 0). A consequence: **a drag can
-only ever produce a reduced triple.** (200) is unreachable by dragging, because an intercept of 1/2
-with the other axes parallel reduces to (100) — the common factor is not in the intercepts. That is
-why (200) stays a preset button with a note beside it.
+and a free continuous track would let two innocuous drags produce (9 8 0). **The common factor is
+kept**: 1/2 with the other axes parallel is (200), not (100). Reducing it would make the handle spring
+back to 1, so a keyboard user could never pass that stop, and would contradict the (200) note.
 
 The handles live in a layer *outside* `Projected3DNode`'s rebuilt content. A handle created inside
 `rebuild()` would be replaced on the first camera frame and the drag would die.
@@ -150,9 +153,12 @@ would physically overlap; `isPatchPlacementLegal` then marks each one legal or n
 are drawn. They fit flush and are refused anyway, which is the entire content of "matching rules" —
 hiding them would leave a student thinking the shapes simply do not fit.
 
-`isPatchPlacementLegal` reverses a vertex arc when the new corner lands at its clockwise end. That is
-sound only because the vertex atlas is closed under reflection, which `tests/AperiodicTiling.test.ts`
-pins directly. Getting stuck (no legal slot left) is a reachable, reported state, not a bug.
+`isPatchPlacementLegal` asks `isVertexCompletable` about each corner the tile touches. That matches all
+the wedges at a vertex against *one* atlas star, gaps included; checking separate groups one by one
+accepts corners that nothing can complete. It is still only a necessary condition. Getting stuck (no legal slot left) is a reachable, reported state, not a bug.
+
+The board keeps its opening scale until a slot would fall outside it, then refits after each placement,
+never during a drag. Slots are rebuilt after each placement, so `focusNear` hands keyboard focus on.
 
 ### The hat port is load-bearing and non-obvious
 

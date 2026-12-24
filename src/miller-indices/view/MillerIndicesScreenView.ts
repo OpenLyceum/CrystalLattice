@@ -10,11 +10,11 @@
  */
 
 import { DerivedProperty, Multilink, PatternStringProperty, Property } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { toFixed, Vector2 } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, Rectangle, Text, VBox } from "scenerystack/scenery";
-import { PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
+import { AccessibleInteractiveOptions, PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
@@ -78,12 +78,10 @@ export class MillerIndicesScreenView extends ScreenView {
     // ── Play area ─────────────────────────────────────────────────────────────
     const playAreaSize = this.layoutBounds.height - 2 * SCREEN_VIEW_MARGIN;
     this.cellNode = new MillerCellNode(model, playAreaSize, {
-      x: SCREEN_VIEW_MARGIN + playAreaSize / 2,
       y: SCREEN_VIEW_MARGIN + playAreaSize / 2,
       cursor: "pointer",
+      ...AccessibleInteractiveOptions,
       accessibleName: a11y.controls.cellRotationStringProperty,
-      tagName: "div",
-      focusable: true,
     });
     this.addChild(this.cellNode);
 
@@ -209,7 +207,10 @@ export class MillerIndicesScreenView extends ScreenView {
           ),
         },
         {
-          label: screenStrings.planarDensityStringProperty,
+          // The screen draws no atoms, so the label names the crystal being counted.
+          label: new PatternStringProperty(screenStrings.planarDensityStringProperty, {
+            edge: toFixed(model.edgeLength, 1),
+          }),
           value: new PatternStringProperty(commonStrings.valuePerNmSquaredStringProperty, {
             value: new DerivedProperty([model.planarDensityProperty], (density) => toFixed(density, 1)),
           }),
@@ -218,8 +219,7 @@ export class MillerIndicesScreenView extends ScreenView {
       ],
       {
         titleProperty: commonStrings.quantitiesStringProperty,
-        left: SCREEN_VIEW_MARGIN,
-        bottom: this.layoutBounds.maxY - SCREEN_VIEW_MARGIN,
+        leftBottomAnchor: new Vector2(SCREEN_VIEW_MARGIN, this.layoutBounds.maxY - SCREEN_VIEW_MARGIN),
       },
     );
     this.addChild(quantitiesPanel);
@@ -237,16 +237,19 @@ export class MillerIndicesScreenView extends ScreenView {
     });
     this.addChild(misconceptionNote);
 
-    this.addChild(
-      new VBox({
-        align: "left",
-        spacing: CONTROL_COLUMN_SPACING,
-        children: [controlsPanel, derivationPanel],
-        right: this.layoutBounds.maxX - SCREEN_VIEW_MARGIN,
-        top: SCREEN_VIEW_MARGIN,
-        maxWidth: CONTROL_PANEL_WIDTH + 2 * PANEL_ROW_SPACING,
-      }),
-    );
+    const controlColumnNode = new VBox({
+      align: "left",
+      spacing: CONTROL_COLUMN_SPACING,
+      children: [controlsPanel, derivationPanel],
+      right: this.layoutBounds.maxX - SCREEN_VIEW_MARGIN,
+      top: SCREEN_VIEW_MARGIN,
+      maxWidth: CONTROL_PANEL_WIDTH + 2 * PANEL_ROW_SPACING,
+    });
+    this.addChild(controlColumnNode);
+
+    // Centre the cell between the two panels, so that the negative ends of the
+    // intercept tracks, and the handles on them, clear the quantities panel.
+    this.cellNode.x = (quantitiesPanel.right + controlColumnNode.left) / 2;
 
     const resetAllButton = new ResetAllButton({
       ...FLAT_RESET_ALL_BUTTON_OPTIONS,

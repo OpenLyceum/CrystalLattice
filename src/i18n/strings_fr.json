@@ -41,6 +41,7 @@
     "gamma": "γ",
     "centeredBasis": "Second atome au centre de la maille",
     "primitiveCell": "Maille primitive",
+    "conventionalCell": "Maille conventionnelle",
     "wignerSeitzCell": "Maille de Wigner–Seitz",
     "bisectors": "Construction par médiatrices",
     "coordinationShell": "Couche des plus proches voisins",
@@ -72,6 +73,9 @@
     "touchingRelation": "Condition de contact",
     "touchingRadius": "Rayon de contact",
     "packingFactor": "Compacité APF",
+    "spheres": "Sphères",
+    "spheresOverlapping": "Se chevauchent (non physique)",
+    "spheresSeparate": "Sans chevauchement",
     "identifyElement": "Identifier l'élément",
     "element": "Élément",
     "computedDensity": "Masse volumique calculée",
@@ -96,13 +100,17 @@
     "sequence": "Séquence d'empilement",
     "idealRatio": "c/a idéal",
     "stackingType": "Empilement",
+    "layerTypes": "Types de couche (h, c)",
     "interlayerSpacing": "Distance entre couches",
     "realCrystals": "Métaux HCP réels",
+    "nearIdeal": "{{value}} (≈ idéal)",
     "showLabels": "Étiqueter les couches A, B, C",
     "types": {
       "hcp": "HCP (ABAB…)",
       "fcc": "FCC (ABCABC…)",
-      "mixed": "Faute d'empilement",
+      "rhombohedral": "Rhomboédrique, non cubique",
+      "mixed": "Empilement mixte (h et c)",
+      "undetermined": "Indéterminé (AB)",
       "invalid": "Non compact",
       "custom": "Personnalisée"
     }
@@ -120,7 +128,7 @@
     "stepCleared": "3. Ramenés à des entiers",
     "stepReduced": "4. Indices de Miller",
     "interplanarSpacing": "Distance interréticulaire d",
-    "planarDensity": "Densité planaire",
+    "planarDensity": "Densité planaire (FCC, a = {{edge}} nm)",
     "family": "Famille équivalente",
     "familySize": "Membres",
     "showNormal": "Afficher la direction normale [hkl]",
@@ -148,6 +156,7 @@
     "diffraction": "Figure de diffraction",
     "realSpace": "Espace réel",
     "symmetryOrder": "Ordre de symétrie",
+    "symmetryNotDetermined": "Indéterminé",
     "peakCount": "Pics de Bragg",
     "pointCount": "Diffuseurs",
     "compareLattice": "Comparer avec un réseau périodique",
@@ -177,6 +186,7 @@
         "gammaSlider": "Angle entre les deux vecteurs primitifs",
         "centeredBasis": "Placer un second atome au centre de chaque maille",
         "primitiveCell": "Ombrer la maille élémentaire primitive",
+        "conventionalCell": "Ombrer la maille conventionnelle, qui contient deux nœuds du réseau",
         "wignerSeitzCell": "Afficher la maille de Wigner-Seitz",
         "bisectors": "Afficher les médiatrices servant à construire la maille de Wigner-Seitz",
         "coordinationShell": "Afficher un cercle passant par les plus proches voisins",
@@ -195,6 +205,7 @@
         "interactionHint": "Choisissez une structure, puis faites glisser le curseur du rayon atomique jusqu'à ce que les sphères se touchent tout juste, et regardez la compacité atteindre son maximum."
       },
       "currentDetails": "La structure est {{structure}}, avec une arête de maille de {{edge}} nanomètres et un rayon atomique de {{radius}} nanomètres. Il y a {{atoms}} atomes par maille, chacun avec {{coordination}} plus proches voisins, et la compacité est de {{apf}}.",
+      "overlapWarning": "Les sphères se chevauchent, ce qui est impossible pour de vraies sphères dures.",
       "controls": {
         "structureSelector": "Choisir la structure cubique",
         "cellEdgeSlider": "Longueur de l'arête de la maille cubique",
@@ -242,6 +253,7 @@
         "interceptA": "Où le plan coupe l'axe a",
         "interceptB": "Où le plan coupe l'axe b",
         "interceptC": "Où le plan coupe l'axe c",
+        "interceptParallel": "parallèle à cet axe",
         "showNormal": "Afficher la direction perpendiculaire au plan actuel",
         "showFamily": "Afficher tous les plans équivalents à celui-ci par symétrie cubique",
         "cellRotation": "Maille élémentaire cubique ; faites glisser ou utilisez les flèches pour la faire tourner",
@@ -254,13 +266,16 @@
     },
     "aperiodicOrder": {
       "screenSummary": {
-        "playArea": "L'aire de jeu montre un pavage apériodique à gauche et sa figure de diffraction calculée à droite. Le pavage est construit soit à partir des deux losanges de Penrose, soit à partir de copies de l'unique tuile chapeau.",
-        "controlArea": "L'aire de commande bascule entre les tuiles de Penrose, la tuile einstein et un réseau périodique de comparaison, fait croître le pavage d'une étape de substitution à la fois, active des calques et comporte un bouton Tout réinitialiser.",
-        "interactionHint": "Faites croître le pavage de quelques étapes et comparez sa figure de diffraction à celle du réseau périodique : toutes deux ont des pics nets, mais seuls ceux du pavage ont une symétrie d'ordre dix."
+        "playArea": "L'aire de jeu montre une structure de points à gauche et sa figure de diffraction calculée à droite. La structure est un pavage des deux losanges de Penrose, un ensemble de copies de l'unique tuile chapeau, un réseau carré périodique, ou un plateau où vous posez des losanges de Penrose à la main.",
+        "controlArea": "L'aire de commande bascule entre les tuiles de Penrose, la tuile einstein, un réseau périodique de comparaison et la pose de tuiles à la main. Elle fait aussi croître un pavage d'une étape de substitution à la fois, annule ou efface les tuiles posées à la main, active des calques et comporte un bouton Tout réinitialiser.",
+        "interactionHint": "Faites croître le pavage de Penrose de quelques étapes et comparez sa figure de diffraction à celle du réseau périodique : toutes deux ont des pics nets, mais celle de Penrose a une symétrie d'ordre dix qu'aucun réseau périodique ne peut avoir."
       },
-      "currentDetails": "Le pavage compte {{tiles}} tuiles après {{steps}} étapes de substitution. Sa figure de diffraction présente {{peaks}} pics de Bragg avec une symétrie de rotation d'ordre {{symmetry}}.",
+      "currentDetails": "Le pavage compte {{tiles}} tuiles après {{steps}} étapes de substitution. Sa figure de diffraction présente {{peaks}} pics de Bragg et {{symmetry}}.",
+      "currentDetailsPeriodic": "Le réseau carré périodique compte {{points}} nœuds. Sa figure de diffraction présente {{peaks}} pics de Bragg et {{symmetry}}.",
+      "symmetryFold": "une symétrie de rotation d'ordre {{order}}",
+      "symmetryNotDetermined": "aucune symétrie de rotation nette",
       "controls": {
-        "modeSelector": "Choisir entre les tuiles de Penrose, la tuile einstein et un réseau périodique",
+        "modeSelector": "Choisir entre les tuiles de Penrose, la tuile einstein, un réseau périodique et la pose de tuiles à la main",
         "inflate": "Subdiviser chaque tuile, faisant croître le pavage d'une étape de substitution",
         "deflate": "Revenir au pavage précédent, plus grossier",
         "highlightOrientations": "Mettre en évidence les cinq directions que prennent les arêtes des tuiles",
@@ -271,13 +286,13 @@
         "placementBoard": "Plateau de tuiles de Penrose placées à la main, avec un emplacement tracé partout où une tuile pourrait aller",
         "paletteThick": "Losange épais ; faites-le glisser sur un emplacement, ou sélectionnez-le puis activez un emplacement",
         "paletteThin": "Losange mince ; faites-le glisser sur un emplacement, ou sélectionnez-le puis activez un emplacement",
-        "legalSlot": "Emplacement valide ; activez pour y poser la tuile sélectionnée",
-        "illegalSlot": "Emplacement interdit ; les formes s'emboîtent mais les règles d'assemblage refusent ce coin",
+        "legalSlot": "Emplacement {{number}} sur {{total}}, valide, à {{x}} en largeur et {{y}} en hauteur du centre du plateau ; activez pour y poser la tuile sélectionnée",
+        "illegalSlot": "Emplacement {{number}} sur {{total}}, interdit, à {{x}} en largeur et {{y}} en hauteur du centre du plateau ; les formes s'emboîtent mais les règles d'assemblage refusent ce coin",
         "undoPlacement": "Retirer la tuile posée en dernier",
         "clearPlacements": "Retirer toutes les tuiles posées à la main et repartir d'une seule"
       },
       "responses": {
-        "tilingUpdated": "Pavage mis à jour : symétrie de diffraction d'ordre {{symmetry}}, {{peaks}} pics de Bragg.",
+        "tilingUpdated": "Figure mise à jour : {{symmetry}}, {{peaks}} pics de Bragg.",
         "tilePlaced": "{{placed}} tuiles posées, {{legal}} emplacements valides restants."
       },
       "currentDetailsPlacement": "Vous avez posé {{tiles}} tuiles à la main : {{thick}} épaisses et {{thin}} minces. Le plateau compte {{legal}} emplacements valides et {{forbidden}} interdits."

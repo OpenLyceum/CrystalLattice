@@ -107,9 +107,12 @@ export type PlaneDerivation = {
   readonly reciprocals: readonly [Rational, Rational, Rational];
   /** The multiplier used to clear all three denominators at once. */
   readonly clearingMultiplier: number;
-  /** Stage 3: reciprocals after clearing fractions, before reducing. */
+  /** Stage 3: reciprocals after clearing fractions. */
   readonly cleared: IndexTriple;
-  /** Stage 4: the reduced triple — the Miller indices themselves. */
+  /**
+   * Stage 4: the Miller indices. For the intercepts drawn on screen these equal the
+   * cleared triple: a common factor is kept, because it encodes the plane's spacing.
+   */
   readonly indices: IndexTriple;
 };
 
@@ -141,6 +144,9 @@ function gcdOfTriple(triple: IndexTriple): number {
  *
  * A plane parallel to an axis contributes a reciprocal of 0 and therefore an
  * index of 0 — the one step students most reliably get backwards.
+ *
+ * A common factor is not divided out. The plane that cuts the a axis at 1/2 and
+ * is parallel to the others is (200), with half the spacing of (100).
  */
 export function derivePlaneIndices(intercepts: Intercepts): PlaneDerivation {
   const reciprocals = mapTriple(intercepts, (intercept) =>
@@ -151,10 +157,7 @@ export function derivePlaneIndices(intercepts: Intercepts): PlaneDerivation {
 
   const cleared = mapTriple(reciprocals, (r) => (r.numerator * clearingMultiplier) / r.denominator);
 
-  const divisor = gcdOfTriple(cleared);
-  const indices = mapTriple(cleared, (value) => value / divisor);
-
-  return { intercepts, reciprocals, clearingMultiplier, cleared, indices };
+  return { intercepts, reciprocals, clearingMultiplier, cleared, indices: cleared };
 }
 
 /**

@@ -63,9 +63,9 @@ never imports Scenery.
 - **Icons drawn from the real geometry modules.** `CrystalLatticeScreenIcons.ts` renders home and
   navigation-bar icons through the same projection and tiling modules as the screens, so camera or
   plane bugs surface in the icons too.
-- **Preset stacking faults rather than free text.** Close-Packing offers curated stacking-fault
+- **Preset sequences rather than free text.** Close-Packing offers curated mixed
   sequences instead of free keyboard text entry, avoiding fragile string input on touch devices
-  while covering the instructive fault types.
+  while covering the instructive cases.
 
 ### Pseudo-3D in a 2D scene graph
 
@@ -92,7 +92,7 @@ calls it once from its own constructor, before subclass fields are assigned.
 ## Exact arithmetic for Miller indices
 
 `MillerIndices.ts` works in a small `Rational` type rather than floats. The intercepts → reciprocals →
-clear → reduce pipeline is arithmetic on exact fractions, so `(200)` stays `(200)` and never drifts
+clear pipeline is arithmetic on exact fractions, so `(200)` stays `(200)` and never drifts
 into `(100)` through rounding. A dragged handle becomes a rational via a bounded-denominator search
 (`Rational.fromNumber`), which is also what gives the intercept handles their snap feel.
 
@@ -138,12 +138,9 @@ them by the armed palette shape. It drives the board, legal-slot count and forbi
 The model also rejects activation with the wrong shape, so keyboard slots and pointer drops agree.
 The feedback distinguishes a selected shape without a legal slot from a dead end for both shapes.
 
-Ordering the corners around a vertex is the fiddly part. `isVertexStarLegal` reads a partial vertex
-as a contiguous arc of some legal star, so the corners have to be handed to it in true angular order
-starting after the empty wedge. `vertexArcs` does that from the wedge geometry — each corner spans its
-own angle from its own bearing — and `isPatchPlacementLegal` reverses an arc when the new corner lands
-at its clockwise end. That reversal is sound only because the atlas is closed under reflection, which
-the tests pin directly.
+`isVertexCompletable` lays each atlas star around the vertex at each of its ten orientations and asks
+whether one of them contains every occupied wedge. All the corners are matched against the same star,
+gaps included, because separate groups of tiles can each fit a star while no single star holds both.
 
 The strongest correctness check available is that a tiling the inflation guarantees is correct must
 accept each of its own interior tiles back into the rest of itself; the tests run it over every
@@ -175,9 +172,12 @@ Three details matter for the pattern to read correctly:
 - **The display is gamma-compressed** (`DISPLAY_GAMMA` in `DiffractionNode`). Bragg peaks are orders of
   magnitude brighter than the background; displayed linearly, only a handful are visible.
 
-`measureSymmetryOrder` reports the largest n whose 2π/n rotation maps the peak set onto itself. Its
-tolerance is tied to the k-grid step — peaks sit on grid nodes, so about one and a half steps is the
-right allowance. Loosening it further lets a spurious 11-fold match slip past the genuine 10-fold one.
+`measureSymmetryOrder` reports the largest n for which rotating the bright peaks by every multiple of
+2π/n lands on at least 0.6 of their intensity. It evaluates those intensities from the scatterers, so
+neither the window edge nor the grid spacing matters. It returns null if only two-fold symmetry shows.
+
+`diffractionInputProperty` bundles the scatterers with their k window, one per source, so a change of
+structure runs the transform once; `reset()` defers it until every Property has settled.
 
 Cost is O(points × resolution²). At the screen's 96 × 96 grid, a few hundred scatterers is tens of
 milliseconds; the inflation controls are capped (`MAX_INFLATION_STEPS`, `MAX_HAT_STEPS`) so the
@@ -195,8 +195,9 @@ Every screen ships the three required layers:
   `ControlFactory` helpers take it as a *required* argument, so the compiler catches an omission;
 - an explicit `pdomOrder` on a wrapper Node, with Reset All last.
 
-Draggable plain Nodes (the 2D vector handles, the rotatable cells) also carry `tagName: "div"` and
-`focusable: true`, without which they are unreachable by keyboard. On the two pure-3D screens
+Draggable plain Nodes (the 2D vector handles, the rotatable cells) also spread
+`AccessibleInteractiveOptions`, which makes them focusable and gives them a role and an `aria-label`.
+The Miller intercept handles use the slider role, with value text such as "1/2". On the two pure-3D screens
 (`CubicSystemsKeyboardHelpContent` and `ClosePackingKeyboardHelpContent`), keyboard help documents
 only arrow-key orbit (`CrystalLatticeHotkeyData.ROTATE_VIEW` via `CrystalLatticeKeyboardHelpSections.ts`)
 plus standard slider, combo-box, and basic actions — nothing on those screens is 2D-draggable by
@@ -221,13 +222,15 @@ hotkey, manually linked color, and model Properties so a missed unlink fails the
   order), `Lattice2D.test.ts` (reduced-basis Bravais classification, coordination, Wigner–Seitz
   areas), `CubicCell.test.ts` (atom sharing, APF, theoretical density against reference elements),
   `ClosePacking.test.ts` (Jagodzinski stacking symbols, HCP/FCC packing equality, `c/a`
-  dependence), `MillerIndices.test.ts` (exact rational pipeline, the `(200)` reduction trap, planar
-  density), `AperiodicTiling.test.ts` (Penrose ratio → `φ`, reflection-closed vertex atlas,
+  dependence), `MillerIndices.test.ts` (exact rational pipeline, the `(200)` common factor, planar
+  density), `AperiodicTiling.test.ts` (Penrose ratio → `φ`, vertex atlas and joint corner matching,
   interior-tile re-insertion, hat area congruence and `φ⁴` reflection ratio) and
   `DiffractionPattern.test.ts` (4-, 6- and 10-fold peak symmetry).
 - Screen-model suites: `Lattices2DModel.test.ts` (snap actions and ratio-preserving scaling at
   slider bounds), `MillerDirectionModel.test.ts` (bounded primitive direction snapping and reset)
   and `PlacementModel.test.ts` (armed-shape filtering, legal/dead-end feedback and reset).
+- `CubicSystemsModel.test.ts` (element comparison), `MillerInterceptModel.test.ts` (every intercept
+  stop) and `AperiodicOrderModel.test.ts` (symmetry order per mode, one transform per change, refusals).
 - `tests/memory-leak.test.ts` — WeakRef/GC checks on all five screen models and disposable view
   nodes, plus `expectNoListenerGrowth` assertions on shared string, accessible-name, hotkey and
   color Properties.

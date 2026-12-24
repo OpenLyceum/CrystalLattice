@@ -18,8 +18,8 @@ be necessary at all.
 |---|---|
 | **2D Lattices** | Drag two primitive vectors and find the five 2D Bravais lattices. Primitive cell, Wigner–Seitz construction, coordination shell, areal density. |
 | **Cubic Systems** | Build SC, BCC and FCC cells. Count shared atoms, discover the touching condition by dragging into it, and compare the computed density against real cubic metals. |
-| **Close-Packing** | Stack ABAB versus ABCABC and watch the packing fraction *not* move. Axial-ratio slider, real-metal c/a table, and classification of any stacking fault. |
-| **Miller Indices** | Drag an intercept handle along each axis and watch the derivation follow: intercepts → reciprocals → clear → reduce, shown in full. Includes why (200) ≠ (100). |
+| **Close-Packing** | Stack ABAB versus ABCABC and watch the packing fraction *not* move. Axial-ratio slider, real-metal c/a table, and h/c classification of any stacking sequence. |
+| **Miller Indices** | Drag an intercept handle along each axis and watch the derivation follow: intercepts → reciprocals → clear fractions → indices, shown in full. Includes why (200) ≠ (100). |
 | **Aperiodic Order** | Penrose tilings and the 2023 "hat" monotile, with a live diffraction pattern beside a periodic lattice's: both sharp, but only one with ten-fold symmetry. Lay Penrose rhombi by hand against the matching rules, and find the dead ends that make inflation the practical way to grow one. |
 
 The physics is documented for educators in [`doc/model.md`](doc/model.md) and for developers in
@@ -28,7 +28,7 @@ The physics is documented for educators in [`doc/model.md`](doc/model.md) and fo
 ### Under the hood
 
 - Model/view separation, with all crystallography in Scenery-free modules under `src/common/model/`
-- 205 unit tests covering the geometry, the tiling generators, the matching rules, and the diffraction transform
+- Unit tests covering the geometry, the tiling generators, the matching rules, and the diffraction transform
 - Full Interactive Description support: live screen summaries, named controls, explicit PDOM order
 - English, Spanish, and French localization via `StringManager`
 - Default and projector color profiles

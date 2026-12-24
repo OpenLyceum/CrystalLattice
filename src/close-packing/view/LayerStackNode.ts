@@ -12,8 +12,8 @@
  */
 
 import { Multilink, type UnknownMultilink } from "scenerystack/axon";
-import { Vector3 } from "scenerystack/dot";
-import { type Node, Text } from "scenerystack/scenery";
+import { Vector2, Vector3 } from "scenerystack/dot";
+import { Circle, Node, Text } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
 import { CLOSE_PACKING_LAYER_RANGE, HEADING_FONT_SIZE, MAX_LAYER_COUNT } from "../../CrystalLatticeConstants.js";
@@ -25,6 +25,9 @@ import { type ClosePackingModel, IN_PLANE_CONSTANT_NM } from "../model/ClosePack
 
 /** Camera pitch for the stack view, steeper than the sim-wide default. */
 const STACK_PITCH = (40 * Math.PI) / 180;
+
+/** Radius of the disc behind each layer label, in view pixels. */
+const LABEL_BADGE_RADIUS = 11;
 
 export type LayerStackNodeOptions = Projected3DNodeOptions;
 
@@ -104,10 +107,22 @@ export class LayerStackNode extends Projected3DNode {
 
     return this.model.stackProperty.value.map((layer) => {
       const anchor = camera.projectToView(new Vector3(labelX, layer.height - heightOffset, 0));
-      return new Text(layer.position, {
-        font: new PhetFont({ size: HEADING_FONT_SIZE, weight: "bold" }),
-        fill: layerColorProperty(layer.position),
-        center: anchor,
+      const color = layerColorProperty(layer.position);
+      // The badge keeps a letter readable where it falls on a sphere of its own colour.
+      return new Node({
+        children: [
+          new Circle(LABEL_BADGE_RADIUS, {
+            fill: CrystalLatticeColors.panelBackgroundColorProperty,
+            stroke: color,
+            lineWidth: 1.5,
+          }),
+          new Text(layer.position, {
+            font: new PhetFont({ size: HEADING_FONT_SIZE, weight: "bold" }),
+            fill: color,
+            center: Vector2.ZERO,
+          }),
+        ],
+        translation: anchor,
       });
     });
   }

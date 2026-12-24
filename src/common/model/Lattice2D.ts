@@ -146,7 +146,22 @@ export function generateCenteringPoints(parameters: Lattice2DParameters, range: 
   return points;
 }
 
-/** The four corners of the primitive unit cell, anchored at the origin. */
+/**
+ * The smallest `range` for {@link generateLatticePoints} that covers every point
+ * within `radius` of the origin. Rows of points along one vector are spaced by
+ * the other vector's perpendicular component, so the shorter and more skewed the
+ * vectors, the more rows it takes.
+ */
+export function rangeCovering(parameters: Lattice2DParameters, radius: number): number {
+  const rowSpacing = Math.min(parameters.a1, parameters.a2) * Math.abs(Math.sin(parameters.gamma));
+  return rowSpacing > 0 ? Math.ceil(radius / rowSpacing) : 0;
+}
+
+/**
+ * The four corners of the unit cell spanned by a₁ and a₂, anchored at the origin.
+ * It is primitive for a single-atom basis; with a second atom at its centre it
+ * holds two lattice points and is the conventional cell.
+ */
 export function primitiveCellCorners(parameters: Lattice2DParameters): Vector2[] {
   const v1 = primitiveVector1(parameters);
   const v2 = primitiveVector2(parameters);
@@ -204,27 +219,38 @@ export type CoordinationShell = {
 export function firstCoordinationShell(parameters: Lattice2DParameters): CoordinationShell {
   const [v1, v2] = reducedBasis(parameters);
 
-  let minimum = Number.POSITIVE_INFINITY;
-  const distances: number[] = [];
-
+  let distance = Number.POSITIVE_INFINITY;
   for (let n2 = -2; n2 <= 2; n2++) {
     for (let n1 = -2; n1 <= 2; n1++) {
-      if (n1 === 0 && n2 === 0) {
-        continue;
+      if (n1 !== 0 || n2 !== 0) {
+        distance = Math.min(distance, Math.hypot(n1 * v1.x + n2 * v2.x, n1 * v1.y + n2 * v2.y));
       }
-      const distance = Math.hypot(n1 * v1.x + n2 * v2.x, n1 * v1.y + n2 * v2.y);
-      distances.push(distance);
-      minimum = Math.min(minimum, distance);
     }
   }
+  return { distance, count: neighborCount(v1, v2) };
+}
 
-  // Count everything within the same tolerance band used for classification, so
-  // a lattice the readout calls "square" also reports 4 nearest neighbours.
-  const tolerance = minimum * LENGTH_TOLERANCE_FRACTION;
-  return {
-    distance: minimum,
-    count: distances.filter((distance) => Math.abs(distance - minimum) <= tolerance).length,
-  };
+/**
+ * The coordination number implied by the classification, so the two can never
+ * disagree: inside the tolerance band where the lattice is *called* square or
+ * hexagonal it also has that lattice's 4 or 6 nearest neighbours. Otherwise a
+ * reduced basis with equal lengths is rhombic and has 4, and any other has 2.
+ */
+function neighborCount(b1: Vector2, b2: Vector2): number {
+  switch (classifyReducedBasis(b1, b2)) {
+    case Lattice2DType.HEXAGONAL:
+      return 6;
+    case Lattice2DType.SQUARE:
+      return 4;
+    default:
+      return haveEqualLengths(b1, b2) ? 4 : 2;
+  }
+}
+
+/** Whether two vectors match in length within the classification tolerance. */
+function haveEqualLengths(b1: Vector2, b2: Vector2): boolean {
+  const longer = Math.max(b1.magnitude, b2.magnitude);
+  return Math.abs(b1.magnitude - b2.magnitude) <= LENGTH_TOLERANCE_FRACTION * longer;
 }
 
 /**
@@ -256,7 +282,7 @@ function classifyReducedBasis(b1: Vector2, b2: Vector2): Lattice2DType {
   if (length1 === 0 || length2 === 0) {
     return Lattice2DType.OBLIQUE;
   }
-  const equalLengths = Math.abs(length1 - length2) <= LENGTH_TOLERANCE_FRACTION * Math.max(length1, length2);
+  const equalLengths = haveEqualLengths(b1, b2);
   const angle = Math.acos(Math.max(-1, Math.min(1, b1.dot(b2) / (length1 * length2))));
   const isAngle = (degrees: number): boolean => Math.abs(angle - (degrees * Math.PI) / 180) <= ANGLE_TOLERANCE_RADIANS;
   const rightAngle = isAngle(90);

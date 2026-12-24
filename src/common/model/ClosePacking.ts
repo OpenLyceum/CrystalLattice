@@ -51,7 +51,9 @@ export const StackingType = {
   HCP: "hcp",
   /** ABCABC… (or its mirror ACBACB…) — every layer is a "cubic" (c) site. */
   FCC: "fcc",
-  /** A legal but mixed sequence: neither pure h nor pure c. */
+  /** Two layers: AB is a correct start to both HCP and FCC, so nothing is decided yet. */
+  UNDETERMINED: "undetermined",
+  /** A close-packed sequence holding both h and c layers: a longer polytype such as 4H or 6H, or a fault. */
   MIXED: "mixed",
   /** Two adjacent layers in the same position — not close-packed at all. */
   INVALID: "invalid",
@@ -176,7 +178,8 @@ export function parseSequence(text: string): LayerPosition[] | null {
  * Classifies a stacking sequence using the Jagodzinski construction: look at
  * each interior layer's two neighbours. If the step into the layer equals the
  * step out of it the layer is "cubic" (c); otherwise it is "hexagonal" (h).
- * All-c is FCC, all-h is HCP, and anything else is a stacking fault.
+ * All-c is FCC and all-h is HCP. Anything else is MIXED, which is not the same as
+ * faulty: ABCACB, for one, is the repeat unit of the perfectly ordered 6H polytype.
  *
  * A sequence with two adjacent layers in the same position is not close-packed
  * — those spheres would sit directly on top of each other — so it is INVALID.
@@ -199,7 +202,7 @@ export function classifyStacking(sequence: readonly LayerPosition[]): StackingTy
 
   // Two layers are ambiguous — AB is the start of both HCP and FCC.
   if (steps.length < 2) {
-    return StackingType.MIXED;
+    return StackingType.UNDETERMINED;
   }
 
   const allSame = steps.every((step) => step === steps[0]);
@@ -257,11 +260,16 @@ export function hcpPackingFraction(cOverA: number): number {
  * where in-plane and interlayer contacts coincide; 6 in-plane neighbours when
  * stretched; 6 interlayer neighbours (3 above, 3 below) when squashed.
  */
-export function hcpCoordinationNumber(cOverA: number, tolerance = 1e-3): number {
-  if (Math.abs(cOverA - IDEAL_C_OVER_A) <= tolerance) {
-    return 12;
-  }
-  return 6;
+export function hcpCoordinationNumber(cOverA: number): number {
+  return isIdealAxialRatio(cOverA) ? 12 : 6;
+}
+
+/**
+ * Whether c/a is the ideal hard-sphere ratio. Only there is an ABC stack cubic:
+ * stretching or squashing it along the stacking axis leaves it rhombohedral.
+ */
+export function isIdealAxialRatio(cOverA: number, tolerance = 1e-3): boolean {
+  return Math.abs(cOverA - IDEAL_C_OVER_A) <= tolerance;
 }
 
 /** Interlayer spacing for an HCP stack: half the c repeat. */

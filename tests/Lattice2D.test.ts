@@ -21,6 +21,7 @@ import {
   type Lattice2DParameters,
   Lattice2DType,
   primitiveCellCorners,
+  rangeCovering,
   snapParametersFor,
   wignerSeitzBisectors,
   wignerSeitzCell,
@@ -242,5 +243,47 @@ describe("centred basis and skewed cells (2026-10-03 review)", () => {
 
   it("keeps a centred square a square lattice", () => {
     expect(classifyLattice({ ...SQUARE, centered: true })).toBe(Lattice2DType.SQUARE);
+  });
+});
+
+describe("coordination number and lattice type", () => {
+  const EXPECTED_COUNTS: Record<string, readonly number[]> = {
+    [Lattice2DType.SQUARE]: [4],
+    [Lattice2DType.HEXAGONAL]: [6],
+    [Lattice2DType.RECTANGULAR]: [2],
+    [Lattice2DType.CENTERED_RECTANGULAR]: [2, 4],
+    [Lattice2DType.OBLIQUE]: [2],
+  };
+
+  it("never disagree across the slider range", () => {
+    for (let a1 = 0.15; a1 <= 0.5; a1 += 0.01) {
+      for (let a2 = 0.15; a2 <= 0.5; a2 += 0.01) {
+        for (let gamma = 30; gamma <= 150; gamma++) {
+          const parameters = { a1, a2, gamma: degrees(gamma) };
+          expect(EXPECTED_COUNTS[classifyLattice(parameters)]).toContain(firstCoordinationShell(parameters).count);
+        }
+      }
+    }
+  });
+
+  it("agree near the edge of the tolerance band", () => {
+    expect(firstCoordinationShell({ a1: 0.3, a2: 0.306, gamma: Math.PI / 2 }).count).toBe(4);
+    expect(firstCoordinationShell({ a1: 0.3, a2: 0.295, gamma: (121 * Math.PI) / 180 }).count).toBe(6);
+  });
+});
+
+describe("covering a frame", () => {
+  it("leaves no lattice point inside the radius ungenerated", () => {
+    for (const parameters of [
+      { a1: 0.15, a2: 0.15, gamma: Math.PI / 6 },
+      { a1: 0.15, a2: 0.5, gamma: (150 * Math.PI) / 180 },
+      { a1: 0.3, a2: 0.42, gamma: (75 * Math.PI) / 180 },
+    ]) {
+      const radius = 2.5;
+      const within = (cells: number) =>
+        generateLatticePoints(parameters, cells).filter((point) => point.magnitude <= radius).length;
+      const range = rangeCovering(parameters, radius);
+      expect(within(range)).toBe(within(range + 15));
+    }
   });
 });

@@ -7,15 +7,15 @@
  * changes completely, the number does not move.
  *
  * The custom-sequence field is the challenge mode — type ABCACB and the screen
- * classifies it as a stacking fault and renders it.
+ * classifies it as mixed and renders it.
  */
 
 import { DerivedProperty, PatternStringProperty, Property } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { toFixed, Vector2 } from "scenerystack/dot";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
 import { HBox, Node, Rectangle, Text, VBox } from "scenerystack/scenery";
-import { PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
+import { AccessibleInteractiveOptions, PhetFont, ResetAllButton } from "scenerystack/scenery-phet";
 import { ScreenView, type ScreenViewOptions } from "scenerystack/sim";
 import { Utterance } from "scenerystack/utterance-queue";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
@@ -43,7 +43,13 @@ import { StringManager } from "../../i18n/StringManager.js";
 import { C_OVER_A_RANGE, type ClosePackingModel, LAYER_COUNT_RANGE, SequenceMode } from "../model/ClosePackingModel.js";
 import { ClosePackingScreenSummaryContent } from "./ClosePackingScreenSummaryContent.js";
 import { LayerStackNode } from "./LayerStackNode.js";
-import { sequenceTextProperty, stackingTypeStringProperty } from "./stackingStrings.js";
+import { layerTypesTextProperty, sequenceTextProperty, stackingTypeStringProperty } from "./stackingStrings.js";
+
+/** Shifts the stack up and right of centre, so that a tall one clears the quantities panel. */
+const STACK_OFFSET = new Vector2(130, -30);
+
+/** How near the ideal c/a a real metal must come for the table to call it near ideal. */
+const NEAR_IDEAL_TOLERANCE = 0.02;
 
 export type ClosePackingScreenViewOptions = ScreenViewOptions;
 
@@ -71,12 +77,11 @@ export class ClosePackingScreenView extends ScreenView {
     // ── Play area ─────────────────────────────────────────────────────────────
     const playAreaSize = this.layoutBounds.height - 2 * SCREEN_VIEW_MARGIN;
     this.stackNode = new LayerStackNode(model, playAreaSize, {
-      x: SCREEN_VIEW_MARGIN + playAreaSize / 2,
-      y: SCREEN_VIEW_MARGIN + playAreaSize / 2,
+      x: SCREEN_VIEW_MARGIN + playAreaSize / 2 + STACK_OFFSET.x,
+      y: SCREEN_VIEW_MARGIN + playAreaSize / 2 + STACK_OFFSET.y,
       cursor: "pointer",
+      ...AccessibleInteractiveOptions,
       accessibleName: a11y.controls.stackRotationStringProperty,
-      tagName: "div",
-      focusable: true,
     });
     this.addChild(this.stackNode);
 
@@ -123,7 +128,15 @@ export class ClosePackingScreenView extends ScreenView {
       model.layerCountProperty,
       LAYER_COUNT_RANGE,
       a11y.controls.layerCountSliderStringProperty,
-      { decimalPlaces: 0, delta: 1 },
+      {
+        decimalPlaces: 0,
+        delta: 1,
+        // A custom sequence sets its own number of layers.
+        enabledProperty: new DerivedProperty(
+          [model.sequenceModeProperty],
+          (sequenceMode) => sequenceMode !== SequenceMode.CUSTOM,
+        ),
+      },
     );
     const ratioSlider = createSlider(
       screenStrings.cOverAStringProperty,
@@ -159,6 +172,7 @@ export class ClosePackingScreenView extends ScreenView {
     // ── Real HCP metals ───────────────────────────────────────────────────────
     // A static reference table: the ideal ratio is a hard-sphere idealization,
     // and every real metal misses it, which is the point of showing them.
+    const ratioFont = new PhetFont({ size: READOUT_FONT_SIZE, weight: "bold" });
     const metalRows = model.realMetals.map(
       (metal) =>
         new HBox({
@@ -170,13 +184,17 @@ export class ClosePackingScreenView extends ScreenView {
               font: new PhetFont(READOUT_FONT_SIZE),
               fill: CrystalLatticeColors.textColorProperty,
             }),
-            new Text(toFixed(metal.cOverA, 3), {
-              font: new PhetFont({ size: READOUT_FONT_SIZE, weight: "bold" }),
-              fill:
-                Math.abs(metal.cOverA - IDEAL_C_OVER_A) < 0.02
-                  ? CrystalLatticeColors.successColorProperty
-                  : CrystalLatticeColors.accentColorProperty,
-            }),
+            Math.abs(metal.cOverA - IDEAL_C_OVER_A) < NEAR_IDEAL_TOLERANCE
+              ? new Text(
+                  new PatternStringProperty(screenStrings.nearIdealStringProperty, {
+                    value: toFixed(metal.cOverA, 3),
+                  }),
+                  { font: ratioFont, fill: CrystalLatticeColors.successColorProperty },
+                )
+              : new Text(toFixed(metal.cOverA, 3), {
+                  font: ratioFont,
+                  fill: CrystalLatticeColors.accentColorProperty,
+                }),
           ],
         }),
     );
@@ -198,7 +216,7 @@ export class ClosePackingScreenView extends ScreenView {
 
     // ── Live quantities ───────────────────────────────────────────────────────
     const sequenceNameProperty = sequenceTextProperty(model.sequenceProperty);
-    const stackingNameProperty = stackingTypeStringProperty(model.stackingTypeProperty);
+    const stackingNameProperty = stackingTypeStringProperty(model.stackingTypeProperty, model.isIdealRatioProperty);
     const quantitiesPanel = new DerivedQuantitiesPanel(
       [
         {
@@ -209,6 +227,10 @@ export class ClosePackingScreenView extends ScreenView {
           label: screenStrings.stackingTypeStringProperty,
           value: stackingNameProperty,
           valueFill: CrystalLatticeColors.successColorProperty,
+        },
+        {
+          label: screenStrings.layerTypesStringProperty,
+          value: layerTypesTextProperty(model.jagodzinskiProperty),
         },
         {
           label: commonStrings.coordinationNumberStringProperty,
@@ -227,8 +249,7 @@ export class ClosePackingScreenView extends ScreenView {
       ],
       {
         titleProperty: commonStrings.quantitiesStringProperty,
-        left: SCREEN_VIEW_MARGIN,
-        bottom: this.layoutBounds.maxY - SCREEN_VIEW_MARGIN,
+        leftBottomAnchor: new Vector2(SCREEN_VIEW_MARGIN, this.layoutBounds.maxY - SCREEN_VIEW_MARGIN),
       },
     );
     this.addChild(quantitiesPanel);

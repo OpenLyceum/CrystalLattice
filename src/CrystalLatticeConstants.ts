@@ -67,9 +67,6 @@ export const MAX_GAMMA_DEGREES = 150;
 /** Initial interior angle γ, in degrees — deliberately oblique so nothing is pre-solved. */
 export const DEFAULT_GAMMA_DEGREES = 75;
 
-/** How many lattice cells to draw either side of the origin on the 2D screen. */
-export const LATTICE_2D_RANGE = 6;
-
 // ── Cubic Systems screen (model units are nanometres) ────────────────────────
 
 /** Smallest cubic cell edge the slider allows, in nm. */
@@ -167,7 +164,6 @@ CrystalLatticeNamespace.register("CrystalLatticeConstants", {
   MIN_GAMMA_DEGREES,
   MAX_GAMMA_DEGREES,
   DEFAULT_GAMMA_DEGREES,
-  LATTICE_2D_RANGE,
   MIN_CELL_EDGE_NM,
   MAX_CELL_EDGE_NM,
   DEFAULT_CELL_EDGE_NM,

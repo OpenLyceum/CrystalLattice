@@ -17,13 +17,13 @@
  */
 
 import { Multilink, type TReadOnlyProperty, type UnknownMultilink } from "scenerystack/axon";
-import { Vector2 } from "scenerystack/dot";
+import { Bounds2, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { ModelViewTransform2 } from "scenerystack/phetcommon";
 import { Circle, DragListener, KeyboardDragListener, Node, type NodeOptions, Path } from "scenerystack/scenery";
-import { ArrowNode } from "scenerystack/scenery-phet";
+import { AccessibleInteractiveOptions, ArrowNode } from "scenerystack/scenery-phet";
 import CrystalLatticeColors from "../../CrystalLatticeColors.js";
-import { DEFAULT_LATTICE_VECTOR_NM, LATTICE_2D_RANGE, OUTLINE_LINE_WIDTH } from "../../CrystalLatticeConstants.js";
+import { DEFAULT_LATTICE_VECTOR_NM, OUTLINE_LINE_WIDTH } from "../../CrystalLatticeConstants.js";
 import {
   firstCoordinationShell,
   generateCenteringPoints,
@@ -32,12 +32,13 @@ import {
   primitiveCellCorners,
   primitiveVector1,
   primitiveVector2,
+  rangeCovering,
   wignerSeitzBisectors,
   wignerSeitzCell,
 } from "../../common/model/Lattice2D.js";
 import { AtomNode } from "../../common/view/AtomNode.js";
 import { replaceChildren } from "../../common/view/replaceChildren.js";
-import { GAMMA_RANGE, LATTICE_VECTOR_RANGE, type Lattices2DModel } from "../model/Lattices2DModel.js";
+import { LATTICE_VECTOR_RANGE, type Lattices2DModel } from "../model/Lattices2DModel.js";
 
 /** Radius of an ordinary lattice point, in view pixels. */
 const POINT_RADIUS = 6;
@@ -65,6 +66,8 @@ export type Lattice2DNodeOptions = NodeOptions;
 export class Lattice2DNode extends Node {
   private readonly model: Lattices2DModel;
   private readonly modelViewTransform: ModelViewTransform2;
+  /** The visible square in model units, grown by an atom's radius so edge atoms still show. */
+  private readonly frameBounds: Bounds2;
 
   private readonly overlayLayer = new Node();
   private readonly pointLayer = new Node();
@@ -109,6 +112,8 @@ export class Lattice2DNode extends Node {
       new Vector2(viewSize / 2, viewSize / 2),
       scale,
     );
+    const frameHalfWidth = modelExtent + POINT_RADIUS / scale;
+    this.frameBounds = new Bounds2(-frameHalfWidth, -frameHalfWidth, frameHalfWidth, frameHalfWidth);
 
     this.handleA1 = this.createHandle(CrystalLatticeColors.vectorAColorProperty, handleA1Name, true);
     this.handleA2 = this.createHandle(CrystalLatticeColors.vectorBColorProperty, handleA2Name, false);
@@ -144,7 +149,7 @@ export class Lattice2DNode extends Node {
     this.rebuildVectors(parameters);
   }
 
-  /** Primitive cell, Wigner–Seitz cell, bisector construction, coordination shell. */
+  /** Unit cell, Wigner–Seitz cell, bisector construction, coordination shell. */
   private rebuildOverlays(parameters: Lattice2DParameters): void {
     const children: Node[] = [];
 
@@ -212,7 +217,13 @@ export class Lattice2DNode extends Node {
   private rebuildPoints(parameters: Lattice2DParameters): void {
     const children: Node[] = [];
 
-    for (const point of generateLatticePoints(parameters, LATTICE_2D_RANGE)) {
+    // Fill the whole frame whatever the vectors are, or a lattice of short ones
+    // would look like a finite crystal. One extra cell covers the centring atoms.
+    const frame = this.frameBounds;
+    const range = rangeCovering(parameters, frame.width / Math.SQRT2) + 1;
+    const inFrame = (point: Vector2): boolean => frame.containsPoint(point);
+
+    for (const point of generateLatticePoints(parameters, range).filter(inFrame)) {
       const isOrigin = point.magnitude < 1e-9;
       children.push(
         new AtomNode(isOrigin ? ORIGIN_RADIUS : POINT_RADIUS, {
@@ -223,7 +234,7 @@ export class Lattice2DNode extends Node {
     }
 
     if (parameters.centered === true) {
-      for (const point of generateCenteringPoints(parameters, LATTICE_2D_RANGE)) {
+      for (const point of generateCenteringPoints(parameters, range).filter(inFrame)) {
         children.push(
           new AtomNode(POINT_RADIUS, {
             center: this.modelViewTransform.modelToViewPosition(point),
@@ -281,9 +292,8 @@ export class Lattice2DNode extends Node {
       stroke: CrystalLatticeColors.atomStrokeColorProperty,
       lineWidth: 2,
       cursor: "pointer",
+      ...AccessibleInteractiveOptions,
       accessibleName,
-      tagName: "div",
-      focusable: true,
       focusHighlight: Shape.circle(0, 0, HANDLE_RADIUS + 5),
     });
     handle.touchArea = handle.localBounds.dilated(HANDLE_TOUCH_DILATION);
@@ -319,9 +329,7 @@ export class Lattice2DNode extends Node {
     if (isFirstVector) {
       this.model.a1Property.value = LATTICE_VECTOR_RANGE.constrainValue(Math.abs(modelPoint.x));
     } else {
-      this.model.a2Property.value = LATTICE_VECTOR_RANGE.constrainValue(modelPoint.magnitude);
-      const degrees = (Math.atan2(modelPoint.y, modelPoint.x) * 180) / Math.PI;
-      this.model.gammaDegreesProperty.value = GAMMA_RANGE.constrainValue(degrees);
+      this.model.setSecondVectorTip(modelPoint);
     }
   }
 

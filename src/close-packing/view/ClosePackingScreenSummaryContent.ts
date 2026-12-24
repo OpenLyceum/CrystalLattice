@@ -20,7 +20,7 @@ export class ClosePackingScreenSummaryContent extends ScreenSummaryContent {
 
     const currentDetails = new PatternStringProperty(a11y.currentDetailsStringProperty, {
       sequence: sequenceTextProperty(model.sequenceProperty),
-      type: stackingTypeStringProperty(model.stackingTypeProperty),
+      type: stackingTypeStringProperty(model.stackingTypeProperty, model.isIdealRatioProperty),
       layers: new DerivedProperty([model.sequenceProperty], (sequence) => `${sequence.length}`),
       ratio: new DerivedProperty([model.cOverAProperty], (value) => toFixed(value, 3)),
       coordination: new DerivedProperty([model.coordinationNumberProperty], (value) => `${value}`),

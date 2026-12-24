@@ -96,8 +96,12 @@ the three-dimensional maximum packing fraction π/(3√2) ≈ 0.7405.
 
 An arbitrary sequence is classified by the Jagodzinski construction: a layer is *cubic* (c) when the
 step into it equals the step out of it, and *hexagonal* (h) otherwise. All-c is FCC, all-h is HCP,
-anything mixed is a stacking fault, and two adjacent layers in the same position are not close-packed
+a longer sequence with both is mixed, and two adjacent layers in the same position are not close-packed
 at all.
+
+Mixed does not mean faulty: ABCACB is the repeat unit of the ordered 6H polytype. Two layers (AB) are
+undetermined, since they start both structures. An ABC stack is cubic only at the ideal axial ratio;
+stretched or squashed it is rhombohedral.
 
 Away from the ideal axial ratio c/a = √(8/3), packing degrades:
 
@@ -114,7 +118,7 @@ For a plane, in this order:
 1. read the intercepts on the a, b, c axes in units of the lattice constant (∞ if parallel to an axis);
 2. take reciprocals (1/∞ = 0 — this is what makes "parallel" mean "index 0");
 3. clear the fractions by multiplying through by the LCM of the denominators;
-4. divide by the GCD.
+4. read off (hkl). A common factor is kept, not divided out.
 
 The order matters and is the step students most reliably invert, so the screen shows all four stages
 rather than only the answer. For directions the same clearing step applies with **no** reciprocal —
@@ -156,7 +160,9 @@ over the tiling's vertices, evaluated on a k-space grid. A periodic lattice give
 periodic reciprocal lattice. A Penrose tiling gives peaks that are *also* sharp — the signature of
 long-range order — but arranged with **ten-fold** symmetry, which the crystallographic restriction
 theorem forbids for any periodic 2D lattice (only 1-, 2-, 3-, 4- and 6-fold axes are compatible with
-translational periodicity). That combination is what Shechtman measured in rapidly cooled Al–Mn in
+translational periodicity). The hat tiling's pattern is roughly six-fold. Every pattern has two-fold
+symmetry automatically, because I(**k**) = I(−**k**), so when nothing more is found the screen reports
+the order as not determined. The ten-fold combination is what Shechtman measured in rapidly cooled Al–Mn in
 1982 and what the 2011 Nobel Prize in Chemistry was awarded for.
 
 ## Simplifications and assumptions
@@ -167,7 +173,7 @@ translational periodicity). That combination is what Shechtman measured in rapid
   hold only for cubic crystals; the general case needs the full metric tensor. Hexagonal
   Miller–Bravais (hkil) indices are deliberately out of scope.
 - **Static structures.** Nothing in the simulation is time-dependent: no thermal motion, no defects
-  beyond the stacking faults on Screen 3, no relaxation of atoms near a surface.
+  beyond the mixed stackings on Screen 3, no relaxation of atoms near a surface.
 - **The 2D screen's centred rectangular lattice** is presented both as a rectangular cell with a
   centring basis atom and as a rhombic primitive cell; these are the same lattice, and the screen
   says so rather than picking one.

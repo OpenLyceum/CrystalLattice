@@ -273,6 +273,7 @@ export function tilingVertices(tiles: readonly (RobinsonTriangle | PenroseRhombu
 /**
  * The unit edge length of a tiling after `steps` inflations from a seed of the
  * given radius — each step divides every length by φ.
+ * @internal Exported for unit tests; not part of the application API.
  */
 export function edgeLengthAfter(steps: number, radius = 1): number {
   return radius / GOLDEN_RATIO ** steps;
@@ -387,57 +388,6 @@ function completeVertexStars(rhombi: readonly PenroseRhombus[]): Set<string> {
   return stars;
 }
 
-/**
- * Whether a partially-filled vertex could still be completed legally: its
- * corner angles must appear consecutively somewhere in one of the atlas's
- * cyclic sequences. This is the live feedback the hand-placement mode gives —
- * a placement is rejected the moment it makes *every* completion impossible,
- * rather than only when the vertex is full.
- *
- * @param corners - corner angles in 36° units, in order around the vertex
- * @internal Exported for unit tests; not part of the application API.
- */
-export function isVertexStarLegal(corners: readonly number[]): boolean {
-  const total = corners.reduce((sum, angle) => sum + angle, 0);
-  if (total > FULL_TURN_UNITS) {
-    return false;
-  }
-
-  const atlas = vertexAtlas();
-  if (total === FULL_TURN_UNITS) {
-    return atlas.has(cyclicKey(corners));
-  }
-
-  // Partial: accept if the run appears as a contiguous arc of some legal star.
-  const run = corners.join(",");
-  for (const entry of atlas) {
-    const star = entry.split(",").map(Number);
-    const doubled = [...star, ...star].join(",");
-    if (doubled.includes(run)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Whether placing `candidate` is legal given the corners already meeting at
- * each of its four vertices — the check the hand-placement mode runs on drop.
- *
- * @param candidate - the rhombus being placed
- * @param existingCorners - for each of the candidate's four vertices, the
- *   corner angles (in 36° units) already present there, in order around the vertex
- */
-function isPlacementLegal(candidate: PenroseRhombus, existingCorners: readonly (readonly number[])[]): boolean {
-  for (let index = 0; index < 4; index++) {
-    const corners = [...(existingCorners[index] ?? []), cornerAngleUnits(candidate, index)];
-    if (!isVertexStarLegal(corners)) {
-      return false;
-    }
-  }
-  return true;
-}
-
 // ── Hand placement ───────────────────────────────────────────────────────────
 //
 // The functions above answer "is this vertex arrangement legal?". The ones below
@@ -456,13 +406,6 @@ function isPlacementLegal(candidate: PenroseRhombus, existingCorners: readonly (
 
 /** One turn of the 36° units corner angles are measured in, in radians. */
 const CORNER_UNIT_RADIANS = Math.PI / 5;
-
-/**
- * Angular slack when deciding whether two corners at a vertex abut. Corner
- * angles are multiples of 36°, so anything well under half of that separates a
- * genuine gap from accumulated floating-point drift.
- */
-const BEARING_TOLERANCE = 1e-3;
 
 /**
  * The apex angle of a rhombus, in 36° units — 1 for thin (36°), 3 for thick (108°).
@@ -662,77 +605,57 @@ export function cornersAtVertex(rhombi: readonly PenroseRhombus[], vertex: Vecto
 }
 
 /**
- * The maximal contiguous runs of corners around a vertex, counter-clockwise.
+ * Whether the corners already meeting at a vertex can still be completed into a
+ * star of the {@link vertexAtlas}.
  *
- * A corner occupies the wedge from its own bearing through its angle, so two
- * corners abut when one wedge ends where the next begins. A complete vertex
- * comes back as a single run; a partly-filled one comes back as one run per
- * filled arc, each starting where an empty wedge left off. That start matters:
- * {@link isVertexStarLegal} reads a partial run as a contiguous arc of some
- * legal star, which is only meaningful if the run really is contiguous.
+ * All the corners are matched against *one* star, gaps included: each atlas star
+ * is laid around the vertex at each of its ten orientations, and one of them
+ * must contain every occupied wedge exactly. Checking separate groups of tiles
+ * one by one would not do, since each group can belong to a legal star while no
+ * single star holds both with the right gap between them.
+ *
+ * Every edge of a hand-laid patch runs in a multiple of 36° from every other, so
+ * the wedges line up with the ten orientations.
  * @internal Exported for unit tests; not part of the application API.
  */
-export function vertexArcs(corners: readonly VertexCorner[]): VertexCorner[][] {
-  if (corners.length === 0) {
-    return [];
+export function isVertexCompletable(corners: readonly VertexCorner[]): boolean {
+  const reference = corners[0];
+  if (reference === undefined) {
+    return true;
   }
+  const occupied = corners.map((corner) => ({
+    angle: corner.angle,
+    start: wrapUnits(roundSymmetric((corner.direction - reference.direction) / CORNER_UNIT_RADIANS)),
+  }));
 
-  const sorted = [...corners].sort((a, b) => a.direction - b.direction);
-  const abuts = (corner: VertexCorner, next: VertexCorner): boolean => {
-    const gap = normalizeAngle(next.direction - corner.direction - corner.angle * CORNER_UNIT_RADIANS);
-    return Math.abs(gap) < BEARING_TOLERANCE;
-  };
-
-  // Start at a corner whose predecessor does not reach it, so the walk begins at
-  // the far side of a gap. When every corner abuts the next the vertex is full
-  // and any starting point does, since a complete star is compared cyclically.
-  const start = sorted.findIndex((corner, index) => {
-    const previous = defined(sorted[(index - 1 + sorted.length) % sorted.length]);
-    return !abuts(previous, corner);
-  });
-  if (start === -1) {
-    return [sorted];
-  }
-
-  const arcs: VertexCorner[][] = [];
-  let current: VertexCorner[] = [];
-  for (let step = 0; step < sorted.length; step++) {
-    const corner = defined(sorted[(start + step) % sorted.length]);
-    const previous = defined(sorted[(start + step - 1 + sorted.length) % sorted.length]);
-    if (step > 0 && !abuts(previous, corner)) {
-      arcs.push(current);
-      current = [];
+  for (const key of vertexAtlas()) {
+    const star = key.split(",").map(Number);
+    for (let orientation = 0; orientation < FULL_TURN_UNITS; orientation++) {
+      const angleAtStart = new Map<number, number>();
+      let start = orientation;
+      for (const angle of star) {
+        angleAtStart.set(wrapUnits(start), angle);
+        start += angle;
+      }
+      if (occupied.every((corner) => angleAtStart.get(corner.start) === corner.angle)) {
+        return true;
+      }
     }
-    current.push(corner);
   }
-  arcs.push(current);
-  return arcs;
+  return false;
 }
 
-/** Wraps an angle to (−π, π]. */
-function normalizeAngle(angle: number): number {
-  const wrapped = ((angle % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI);
-  return wrapped - Math.PI;
+/** Wraps a count of 36° units into [0, 10). */
+function wrapUnits(units: number): number {
+  return ((units % FULL_TURN_UNITS) + FULL_TURN_UNITS) % FULL_TURN_UNITS;
 }
 
 /**
- * Whether adding `candidate` to `rhombi` keeps every vertex it touches legal —
- * the check the hand-placement mode runs before it will accept a drop.
- *
- * {@link isPlacementLegal} does the deciding wherever it can. It takes the
- * corners already at a vertex and appends the candidate's, so it needs them in
- * the order that rebuilds the arc, which is what this function works out:
- *
- *  - the candidate normally lands at one end of an existing arc. Landing at the
- *    counter-clockwise end needs no work; landing at the other end is handled by
- *    reading the arc backwards, which is sound because the vertex atlas is closed
- *    under reflection (pinned in tests/AperiodicTiling.test.ts).
- *  - a candidate that exactly bridges two arcs is last in neither, so its merged
- *    run goes straight to {@link isVertexStarLegal}.
- *
- * Corners in a *different* arc at the same vertex are checked on their own: they
- * sit behind a wedge the candidate does not touch, and each must still be
- * completable for the vertex as a whole to have a future.
+ * Whether adding `candidate` to `rhombi` leaves each of the four vertices it
+ * touches completable — the check the hand-placement mode runs before it will
+ * accept a drop. It looks at one vertex at a time, so it is a necessary
+ * condition: a patch can pass it everywhere and still not extend to a full
+ * Penrose tiling.
  * @internal Exported for unit tests; not part of the application API.
  */
 export function isPatchPlacementLegal(
@@ -740,48 +663,24 @@ export function isPatchPlacementLegal(
   candidate: PenroseRhombus,
   tolerance = 1e-6,
 ): boolean {
-  const existingPerVertex: number[][] = [];
-  const separateArcs: number[][] = [];
-  const mergedRuns: number[][] = [];
+  const patch = [...rhombi, candidate];
+  return candidate.vertices.every((vertex) => isVertexCompletable(cornersAtVertex(patch, vertex, tolerance)));
+}
 
-  for (let index = 0; index < 4; index++) {
-    const vertex = defined(candidate.vertices[index]);
-    const direction = cornerBearing(candidate, index);
-    const arcs = vertexArcs(cornersAtVertex([...rhombi, candidate], vertex, tolerance));
+/** How many directions the edges of a Penrose tiling run in. */
+export const EDGE_DIRECTION_COUNT = 5;
 
-    const joined = arcs.find((arc) =>
-      arc.some((corner) => Math.abs(normalizeAngle(corner.direction - direction)) < BEARING_TOLERANCE),
-    );
-    for (const arc of arcs) {
-      if (arc !== joined) {
-        separateArcs.push(arc.map((corner) => corner.angle));
-      }
-    }
-    if (joined === undefined) {
-      // The candidate's own corner is always somewhere in its own vertex's arcs.
-      return false;
-    }
-
-    const position = joined.findIndex(
-      (corner) => Math.abs(normalizeAngle(corner.direction - direction)) < BEARING_TOLERANCE,
-    );
-    const angles = joined.map((corner) => corner.angle);
-
-    if (position === joined.length - 1) {
-      existingPerVertex.push(angles.slice(0, -1));
-    } else if (position === 0) {
-      existingPerVertex.push(angles.slice(1).reverse());
-    } else {
-      existingPerVertex.push([]);
-      mergedRuns.push(angles);
-    }
-  }
-
-  return (
-    isPlacementLegal(candidate, existingPerVertex) &&
-    mergedRuns.every(isVertexStarLegal) &&
-    separateArcs.every(isVertexStarLegal)
-  );
+/**
+ * Which of the five edge directions of an inflated tiling an edge runs in, from
+ * 0 to 4. An edge and its reverse share a direction.
+ *
+ * The directions are 18°, 54°, 90°, 126° and 162°: 36° apart, but offset by half
+ * a step from the x axis. Each 36° sector therefore holds one direction at its
+ * centre, well clear of floating-point noise at the sector boundaries.
+ */
+export function edgeDirectionIndex(from: Vector2, to: Vector2): number {
+  const units = Math.atan2(to.y - from.y, to.x - from.x) / CORNER_UNIT_RADIANS;
+  return wrapUnits(Math.floor(units)) % EDGE_DIRECTION_COUNT;
 }
 
 /**

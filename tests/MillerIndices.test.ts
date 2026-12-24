@@ -283,14 +283,12 @@ describe("the intercept handle's track", () => {
     }
   });
 
-  it("cannot recover (200) from its intercepts, which is why dragging never reaches it", () => {
-    // (200) is the plane (100) at half the spacing. Its nearest-to-origin
-    // representative cuts a at 1/2 and misses b and c, and that is *all* an
-    // intercept carries — the common factor is gone. So an intercept handle can
-    // only ever produce a reduced triple, and (200) stays reachable through the
-    // preset buttons and the derivation panel's note. Anything that made this
-    // assertion pass would mean the reduction step had been quietly dropped.
-    expect(derivePlaneIndices(interceptsFromIndices([2, 0, 0])).indices).toEqual([1, 0, 0]);
+  it("keeps a common factor, so an intercept of 1/2 gives (200) and not (100)", () => {
+    // (200) has half the spacing of (100). The plane nearest the origin cuts a at
+    // 1/2, so the intercept does carry the factor, and dividing it out would both
+    // lose the spacing and leave a handle at 1/2 snapping back to 1.
+    expect(derivePlaneIndices(interceptsFromIndices([2, 0, 0])).indices).toEqual([2, 0, 0]);
+    expect(derivePlaneIndices(interceptsFromIndices([2, 2, 2])).indices).toEqual([2, 2, 2]);
     expect(interplanarSpacing([2, 0, 0], 1)).toBeCloseTo(interplanarSpacing([1, 0, 0], 1) / 2, 10);
   });
 });

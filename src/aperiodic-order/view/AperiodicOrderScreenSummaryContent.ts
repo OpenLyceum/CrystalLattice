@@ -17,27 +17,33 @@ import { DerivedProperty, PatternStringProperty } from "scenerystack/axon";
 import { ScreenSummaryContent } from "scenerystack/sim";
 import { StringManager } from "../../i18n/StringManager.js";
 import { type AperiodicOrderModel, TilingMode } from "../model/AperiodicOrderModel.js";
+import { symmetryPhraseStringProperty } from "./symmetryStrings.js";
 
 export class AperiodicOrderScreenSummaryContent extends ScreenSummaryContent {
   public constructor(model: AperiodicOrderModel) {
     const a11y = StringManager.getInstance().getAperiodicOrderA11yStrings();
 
+    const peaksProperty = new DerivedProperty([model.peakCountProperty], (count) => `${count}`);
+    const symmetryProperty = symmetryPhraseStringProperty(model.symmetryOrderProperty);
+
     const tilingDetails = new PatternStringProperty(a11y.currentDetailsStringProperty, {
       tiles: new DerivedProperty(
-        [model.modeProperty, model.tileCountsProperty, model.hatCountsProperty, model.scatterersProperty],
-        (mode, tiles, hats, scatterers) => {
-          if (mode === TilingMode.PENROSE) {
-            return `${tiles.thick + tiles.thin}`;
-          }
-          return mode === TilingMode.EINSTEIN ? `${hats.total}` : `${scatterers.length}`;
-        },
+        [model.modeProperty, model.tileCountsProperty, model.hatCountsProperty],
+        (mode, tiles, hats) => `${mode === TilingMode.EINSTEIN ? hats.total : tiles.thick + tiles.thin}`,
       ),
       steps: new DerivedProperty(
         [model.modeProperty, model.inflationStepsProperty, model.hatStepsProperty],
         (mode, inflation, hatSteps) => `${mode === TilingMode.EINSTEIN ? hatSteps : inflation}`,
       ),
-      peaks: new DerivedProperty([model.peakCountProperty], (count) => `${count}`),
-      symmetry: new DerivedProperty([model.symmetryOrderProperty], (order) => `${order}`),
+      peaks: peaksProperty,
+      symmetry: symmetryProperty,
+    });
+
+    // A lattice has points rather than tiles, and no substitution steps.
+    const periodicDetails = new PatternStringProperty(a11y.currentDetailsPeriodicStringProperty, {
+      points: new DerivedProperty([model.scatterersProperty], (points) => `${points.length}`),
+      peaks: peaksProperty,
+      symmetry: symmetryProperty,
     });
 
     const placementDetails = new PatternStringProperty(a11y.currentDetailsPlacementStringProperty, {
@@ -55,8 +61,17 @@ export class AperiodicOrderScreenSummaryContent extends ScreenSummaryContent {
       playAreaContent: a11y.screenSummary.playAreaStringProperty,
       controlAreaContent: a11y.screenSummary.controlAreaStringProperty,
       currentDetailsContent: new DerivedProperty(
-        [model.modeProperty, tilingDetails, placementDetails],
-        (mode, tiling, placement) => (mode === TilingMode.PLACEMENT ? placement : tiling),
+        [model.modeProperty, tilingDetails, periodicDetails, placementDetails],
+        (mode, tiling, periodic, placement) => {
+          switch (mode) {
+            case TilingMode.PLACEMENT:
+              return placement;
+            case TilingMode.PERIODIC:
+              return periodic;
+            default:
+              return tiling;
+          }
+        },
       ),
       interactionHintContent: a11y.screenSummary.interactionHintStringProperty,
     });

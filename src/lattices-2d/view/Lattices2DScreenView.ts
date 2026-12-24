@@ -11,7 +11,7 @@
  */
 
 import { DerivedProperty, PatternStringProperty } from "scenerystack/axon";
-import { toFixed } from "scenerystack/dot";
+import { toFixed, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { StringUtils } from "scenerystack/phetcommon";
@@ -159,9 +159,25 @@ export class Lattices2DScreenView extends ScreenView {
 
     const overlayCheckboxes = [
       createCheckbox(
-        screenStrings.primitiveCellStringProperty,
+        // With a second atom at its centre the cell holds two lattice points, so it
+        // is no longer primitive.
+        new DerivedProperty(
+          [
+            model.centeredBasisProperty,
+            screenStrings.primitiveCellStringProperty,
+            screenStrings.conventionalCellStringProperty,
+          ],
+          (centered, primitive, conventional) => (centered ? conventional : primitive),
+        ),
         model.showPrimitiveCellProperty,
-        a11y.controls.primitiveCellStringProperty,
+        new DerivedProperty(
+          [
+            model.centeredBasisProperty,
+            a11y.controls.primitiveCellStringProperty,
+            a11y.controls.conventionalCellStringProperty,
+          ],
+          (centered, primitive, conventional) => (centered ? conventional : primitive),
+        ),
       ),
       createCheckbox(
         screenStrings.wignerSeitzCellStringProperty,
@@ -231,8 +247,7 @@ export class Lattices2DScreenView extends ScreenView {
         // than under the controls: seven live rows plus three control panels do
         // not fit in one column, and these numbers are what the student watches
         // while dragging, so they belong next to the lattice.
-        left: SCREEN_VIEW_MARGIN,
-        bottom: this.layoutBounds.maxY - SCREEN_VIEW_MARGIN,
+        leftBottomAnchor: new Vector2(SCREEN_VIEW_MARGIN, this.layoutBounds.maxY - SCREEN_VIEW_MARGIN),
       },
     );
     this.addChild(quantitiesPanel);

@@ -94,6 +94,7 @@ const MILLER_LINKED_PROPERTIES = [
   MILLER_A11Y.interceptAStringProperty,
   MILLER_A11Y.interceptBStringProperty,
   MILLER_A11Y.interceptCStringProperty,
+  MILLER_A11Y.interceptParallelStringProperty,
   MILLER_A11Y.directionHandleStringProperty,
   MILLER_A11Y.cellRotationStringProperty,
   MILLER_STRINGS.parallelSymbolStringProperty,
@@ -263,6 +264,21 @@ describeDisposalLeaks([
     keepAlive: () => [SHARED_LATTICES_2D_MODEL, ...LATTICE_2D_LINKED_PROPERTIES],
   },
 ]);
+
+describe("PlacementNode", () => {
+  it("leaves no listeners on the slot-name strings it fills in for each slot", async () => {
+    const slotNames = StringManager.getInstance().getAperiodicOrderA11yStrings().controls;
+    await expectNoListenerGrowth([slotNames.legalSlotStringProperty, slotNames.illegalSlotStringProperty], () => {
+      const node = new PlacementNode(SHARED_APERIODIC_MODEL, PLACEMENT_BOARD_SIZE);
+      const [candidate] = SHARED_APERIODIC_MODEL.selectedCandidatesProperty.value.filter(({ legal }) => legal);
+      if (candidate !== undefined) {
+        SHARED_APERIODIC_MODEL.placeTile(candidate);
+      }
+      SHARED_APERIODIC_MODEL.clearPlacements();
+      node.dispose();
+    });
+  });
+});
 
 describe("Projected3DNode subclasses and Lattice2DNode", () => {
   it("CubicCellNode leaves no listeners on string, accessible-name or model Properties", async () => {

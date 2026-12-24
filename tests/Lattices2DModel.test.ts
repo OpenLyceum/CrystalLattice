@@ -1,3 +1,4 @@
+import { Vector2 } from "scenerystack/dot";
 import { expect, it } from "vitest";
 import { Lattice2DType } from "../src/common/model/Lattice2D.js";
 import { LATTICE_VECTOR_RANGE, Lattices2DModel } from "../src/lattices-2d/model/Lattices2DModel.js";
@@ -28,3 +29,13 @@ for (const length of [LATTICE_VECTOR_RANGE.min, 0.3, LATTICE_VECTOR_RANGE.max]) 
     });
   }
 }
+
+it("stops a₂ at the nearer end of the angle range when its tip crosses the a₁ axis", () => {
+  const model = new Lattices2DModel();
+  model.setSecondVectorTip(new Vector2(-0.3, 0.02));
+  expect(model.gammaDegreesProperty.value).toBe(150);
+  model.setSecondVectorTip(new Vector2(-0.3, -0.02));
+  expect(model.gammaDegreesProperty.value).toBe(150);
+  model.setSecondVectorTip(new Vector2(0.3, -0.02));
+  expect(model.gammaDegreesProperty.value).toBe(30);
+});

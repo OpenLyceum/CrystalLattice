@@ -29,7 +29,10 @@ export class CubicSystemsScreenSummaryContent extends ScreenSummaryContent {
     super({
       playAreaContent: a11y.screenSummary.playAreaStringProperty,
       controlAreaContent: a11y.screenSummary.controlAreaStringProperty,
-      currentDetailsContent: currentDetails,
+      currentDetailsContent: new DerivedProperty(
+        [model.overlappingProperty, currentDetails, a11y.overlapWarningStringProperty],
+        (overlapping, details, warning) => (overlapping ? `${details} ${warning}` : details),
+      ),
       interactionHintContent: a11y.screenSummary.interactionHintStringProperty,
     });
   }

@@ -78,6 +78,12 @@ describe("the transform itself", () => {
   });
 });
 
+/** The measured symmetry order of a point set, from pattern to answer. */
+function orderOf(points: readonly Vector2[], kRange: number, resolution = 96): number | null {
+  const result = computeDiffraction(points, kRange, resolution);
+  return measureSymmetryOrder(points, result, findPeaks(result, 0.15));
+}
+
 describe("a periodic square lattice", () => {
   const kRange = 4 * Math.PI;
   const result = computeDiffraction(squareLattice(1, 8), kRange, 129);
@@ -95,15 +101,13 @@ describe("a periodic square lattice", () => {
   });
 
   it("measures four-fold symmetry", () => {
-    expect(measureSymmetryOrder(peaks, kRange)).toBe(4);
+    expect(orderOf(squareLattice(1, 8), kRange)).toBe(4);
   });
 });
 
 describe("a periodic hexagonal lattice", () => {
   it("measures six-fold symmetry", () => {
-    const kRange = 4 * Math.PI;
-    const result = computeDiffraction(hexagonalLattice(1, 8), kRange, 129);
-    expect(measureSymmetryOrder(findPeaks(result, 0.3), kRange)).toBe(6);
+    expect(orderOf(hexagonalLattice(1, 8), 4 * Math.PI)).toBe(6);
   });
 });
 
@@ -123,40 +127,42 @@ describe("a Penrose tiling", () => {
   it("measures ten-fold symmetry — forbidden for any periodic lattice", () => {
     // The crystallographic restriction theorem allows only 1-, 2-, 3-, 4- and
     // 6-fold axes in a periodic lattice. Ten is the whole point.
-    expect(measureSymmetryOrder(peaks, kRange)).toBe(10);
-  });
-
-  it("gives an order no periodic lattice in this suite reaches", () => {
-    const squareOrder = measureSymmetryOrder(
-      findPeaks(computeDiffraction(squareLattice(1, 8), 4 * Math.PI, 129), 0.3),
-      4 * Math.PI,
-    );
-    expect(measureSymmetryOrder(peaks, kRange)).toBeGreaterThan(squareOrder);
+    expect(measureSymmetryOrder(points, result, peaks)).toBe(10);
   });
 });
 
 describe("symmetry measurement", () => {
-  it("reports 1 when there is nothing to rotate", () => {
-    expect(measureSymmetryOrder([], 10)).toBe(1);
-    expect(measureSymmetryOrder([{ k: new Vector2(0, 0), intensity: 1 }], 10)).toBe(1);
+  it("is undetermined when there is no pattern", () => {
+    expect(orderOf([], 10)).toBeNull();
+    expect(orderOf([new Vector2(0, 0)], 10)).toBeNull();
   });
 
-  it("finds the four-fold symmetry of four peaks on the axes", () => {
-    const peaks = [
-      { k: new Vector2(1, 0), intensity: 1 },
-      { k: new Vector2(0, 1), intensity: 1 },
-      { k: new Vector2(-1, 0), intensity: 1 },
-      { k: new Vector2(0, -1), intensity: 1 },
-    ];
-    expect(measureSymmetryOrder(peaks, 2)).toBe(4);
+  it("does not report the two-fold symmetry that every pattern has", () => {
+    const oblique: Vector2[] = [];
+    for (let i = -6; i <= 6; i++) {
+      for (let j = -6; j <= 6; j++) {
+        oblique.push(new Vector2(i + 0.3 * j, 1.4 * j));
+      }
+    }
+    expect(orderOf(oblique, 3 * Math.PI)).toBeNull();
   });
 
-  it("finds only two-fold symmetry in a pair of opposed peaks", () => {
-    const peaks = [
-      { k: new Vector2(1, 0), intensity: 1 },
-      { k: new Vector2(-1, 0), intensity: 1 },
-    ];
-    expect(measureSymmetryOrder(peaks, 2)).toBe(2);
+  it("does not depend on how the structure is turned relative to the k grid", () => {
+    for (const degrees of [7, 23, 41]) {
+      const turned = squareLattice(1, 8).map((point) => point.rotated((degrees * Math.PI) / 180));
+      expect(orderOf(turned, 3 * Math.PI)).toBe(4);
+    }
+  });
+});
+
+describe("the beam stop", () => {
+  it("covers the whole central lobe of a small patch", () => {
+    const small = squareLattice(1, 2);
+    const result = computeDiffraction(small, 3 * Math.PI, 96);
+    expect(result.beamStopRadius).toBeGreaterThan(0.04 * result.kRange);
+    for (const peak of findPeaks(result, 0.15)) {
+      expect(peak.k.magnitude).toBeGreaterThan(result.beamStopRadius);
+    }
   });
 });
 

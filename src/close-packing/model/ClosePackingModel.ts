@@ -38,6 +38,7 @@ import {
   hcpPackingFraction,
   hcpSphereRadius,
   IDEAL_C_OVER_A,
+  isIdealAxialRatio,
   jagodzinskiSymbols,
   type LayerPosition,
   parseSequence,
@@ -87,7 +88,7 @@ export class ClosePackingModel implements TModel {
   /** The sequence actually in effect, from whichever source is selected. */
   public readonly sequenceProperty: TReadOnlyProperty<readonly LayerPosition[]>;
 
-  /** HCP, FCC, a stacking fault, or not close-packed at all. */
+  /** HCP, FCC, mixed, still undetermined, or not close-packed at all. */
   public readonly stackingTypeProperty: TReadOnlyProperty<StackingType>;
 
   /** Per-layer h / c symbols; null at the two ends, which have no environment. */
@@ -104,6 +105,9 @@ export class ClosePackingModel implements TModel {
 
   /** Coordination number: 12 at the ideal ratio, 6 when stretched or squashed. */
   public readonly coordinationNumberProperty: TReadOnlyProperty<number>;
+
+  /** Whether c/a is the ideal ratio, the only one at which an ABC stack is cubic. */
+  public readonly isIdealRatioProperty: TReadOnlyProperty<boolean>;
 
   /** Vertical distance between consecutive layers, in nm. */
   public readonly interlayerSpacingProperty: TReadOnlyProperty<number>;
@@ -148,6 +152,8 @@ export class ClosePackingModel implements TModel {
     this.coordinationNumberProperty = new DerivedProperty([this.cOverAProperty], (cOverA) =>
       hcpCoordinationNumber(cOverA),
     );
+
+    this.isIdealRatioProperty = new DerivedProperty([this.cOverAProperty], (cOverA) => isIdealAxialRatio(cOverA));
 
     this.stackProperty = new DerivedProperty(
       [this.sequenceProperty, this.interlayerSpacingProperty],

@@ -29,12 +29,13 @@ import {
   cornerAngleUnits,
   cornersAtVertex,
   countTiles,
+  edgeDirectionIndex,
   edgeLengthAfter,
   GOLDEN_RATIO,
   generatePenroseTiling,
   inflate,
   isPatchPlacementLegal,
-  isVertexStarLegal,
+  isVertexCompletable,
   mergeIntoRhombi,
   openEdges,
   type PenroseRhombus,
@@ -44,7 +45,6 @@ import {
   RobinsonTriangleType,
   rhombusAt,
   tilingVertices,
-  vertexArcs,
   vertexAtlas,
 } from "../src/common/model/PenroseTiling.js";
 
@@ -150,16 +150,58 @@ describe("Penrose vertex atlas", () => {
   });
 
   it("accepts a partial vertex that could still be completed", () => {
-    expect(isVertexStarLegal([2])).toBe(true);
+    expect(isVertexCompletable(adjacentCorners(2))).toBe(true);
   });
 
   it("rejects corner angles that overshoot a full turn", () => {
-    expect(isVertexStarLegal([4, 4, 4])).toBe(false);
+    expect(isVertexCompletable(adjacentCorners(4, 4, 4))).toBe(false);
   });
 
   it("rejects a full turn that is not in the atlas", () => {
-    // 144° + 144° + 72° sums correctly but never occurs in a Penrose tiling.
-    expect(isVertexStarLegal([4, 4, 2])).toBe(vertexAtlas().has("2,4,4"));
+    // 108° + 108° + 72° + 72° sums correctly but never occurs in a Penrose tiling.
+    expect(vertexAtlas().has("2,2,3,3")).toBe(false);
+    expect(isVertexCompletable(adjacentCorners(3, 3, 2, 2))).toBe(false);
+  });
+
+  it("accepts every complete star of the atlas, at any orientation", () => {
+    for (const star of vertexAtlas()) {
+      expect(isVertexCompletable(adjacentCorners(...star.split(",").map(Number)))).toBe(true);
+    }
+  });
+
+  it("matches corners on either side of a gap against one star, not one each", () => {
+    // Each 144° corner fits some star on its own. Two of them facing each other,
+    // with a 36° gap either side, would need the star 1,4,1,4, which does not exist.
+    const unit = Math.PI / 5;
+    expect(isVertexCompletable([{ angle: 4, direction: 0 }])).toBe(true);
+    expect(vertexAtlas().has("1,4,1,4")).toBe(false);
+    expect(
+      isVertexCompletable([
+        { angle: 4, direction: 0 },
+        { angle: 4, direction: 5 * unit },
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("Penrose edge directions", () => {
+  it("puts all parallel edges in one bucket and uses exactly five, at every step", () => {
+    for (let steps = 1; steps <= 6; steps++) {
+      const bucketsByAngle = new Map<number, Set<number>>();
+      for (const { vertices } of mergeIntoRhombi(generatePenroseTiling(steps))) {
+        for (let index = 0; index < 4; index++) {
+          const from = vertices[index]!;
+          const to = vertices[(index + 1) % 4]!;
+          const degrees = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+          const folded = Math.round(degrees + 360) % 180;
+          const buckets = bucketsByAngle.get(folded) ?? new Set<number>();
+          bucketsByAngle.set(folded, buckets.add(edgeDirectionIndex(from, to)));
+        }
+      }
+      expect([...bucketsByAngle.keys()].sort((a, b) => a - b)).toEqual([18, 54, 90, 126, 162]);
+      expect([...bucketsByAngle.values()].every((buckets) => buckets.size === 1)).toBe(true);
+      expect(new Set([...bucketsByAngle.values()].flatMap((buckets) => [...buckets])).size).toBe(5);
+    }
   });
 });
 
@@ -253,16 +295,14 @@ function rhombusCentre(rhombus: PenroseRhombus): Vector2 {
   return centroid(rhombus.vertices);
 }
 
-/** Canonical key for a cyclic sequence — the lexicographically smallest rotation. */
-function cyclicKey(sequence: readonly number[]): string {
-  let best: string | null = null;
-  for (let start = 0; start < sequence.length; start++) {
-    const rotated = [...sequence.slice(start), ...sequence.slice(0, start)].join(",");
-    if (best === null || rotated < best) {
-      best = rotated;
-    }
-  }
-  return best ?? "";
+/** Corners that abut one another in turn, starting from the x axis. */
+function adjacentCorners(...angles: number[]): Array<{ angle: number; direction: number }> {
+  let turned = 0;
+  return angles.map((angle) => {
+    const direction = (turned * Math.PI) / 5;
+    turned += angle;
+    return { angle, direction };
+  });
 }
 
 describe("building a rhombus from scratch", () => {
@@ -291,67 +331,6 @@ describe("building a rhombus from scratch", () => {
   });
 });
 
-describe("the vertex atlas under reflection", () => {
-  /**
-   * isPatchPlacementLegal reads an arc backwards when the new corner lands at its
-   * clockwise end, which is only sound if reversing a legal star leaves a legal
-   * star. That is a property of the atlas, not an assumption, so it is pinned
-   * here — if a future change to the atlas broke it, placements would start being
-   * accepted or refused depending on which side of the patch they were reached
-   * from, which is exactly the kind of bug nobody would trace back to here.
-   */
-  it("is closed under reversal", () => {
-    const atlas = vertexAtlas();
-    for (const star of atlas) {
-      const reversed = cyclicKey(star.split(",").map(Number).reverse());
-      expect(atlas.has(reversed)).toBe(true);
-    }
-  });
-});
-
-describe("arcs around a vertex", () => {
-  it("returns a single arc for every completely surrounded vertex", () => {
-    const rhombi = mergeIntoRhombi(generatePenroseTiling(4));
-    const vertices = tilingVertices(rhombi);
-    let complete = 0;
-
-    for (const vertex of vertices) {
-      const corners = cornersAtVertex(rhombi, vertex);
-      const total = corners.reduce((sum, corner) => sum + corner.angle, 0);
-      if (total !== 10) {
-        continue; // patch boundary, not a closed vertex
-      }
-      complete++;
-      // A closed vertex has no empty wedge to split on, so the whole star is one
-      // run. Getting two here would mean the abutment test had drifted, and every
-      // legality check at that vertex would silently be asked the wrong question.
-      expect(vertexArcs(corners).length).toBe(1);
-    }
-    expect(complete).toBeGreaterThan(10);
-  });
-
-  it("splits a partly-filled vertex where the empty wedge is", () => {
-    const seed = placementSeed();
-    const arcs = vertexArcs(cornersAtVertex([seed], seed.vertices[0]!));
-    expect(arcs.length).toBe(1);
-    expect(arcs[0]!.length).toBe(1);
-  });
-
-  it("keeps two corners in one arc when they abut, and two when they do not", () => {
-    const seed = placementSeed();
-    const shared = seed.vertices[1]!;
-    const neighbour = candidatePlacements([seed]).find((candidate) =>
-      candidate.rhombus.vertices.some((vertex) => vertex.distance(shared) < 1e-6),
-    );
-    expect(neighbour).toBeDefined();
-
-    if (neighbour !== undefined) {
-      // Two tiles sharing an edge share both its ends, so their corners there abut.
-      expect(vertexArcs(cornersAtVertex([seed, neighbour.rhombus], shared)).length).toBe(1);
-    }
-  });
-});
-
 describe("hand placement", () => {
   it("offers a tile on both sides of every open edge, in both shapes", () => {
     const seed = placementSeed();
@@ -371,8 +350,8 @@ describe("hand placement", () => {
 
   it("refuses a thick 108° corner against a thick 72° corner", () => {
     // No atlas star puts a 3 next to a 2, so this pair can never be completed.
-    expect(isVertexStarLegal([3, 2])).toBe(false);
-    expect(isVertexStarLegal([2, 3])).toBe(false);
+    expect(isVertexCompletable(adjacentCorners(3, 2))).toBe(false);
+    expect(isVertexCompletable(adjacentCorners(2, 3))).toBe(false);
   });
 
   it("never offers a candidate that overlaps a tile already down", () => {
@@ -408,6 +387,28 @@ describe("hand placement", () => {
     for (const tile of interior) {
       const rest = rhombi.filter((rhombus) => rhombus !== tile);
       expect(isPatchPlacementLegal(rest, tile)).toBe(true);
+    }
+  });
+
+  it("never leaves a vertex that no star can complete, whatever order tiles go down in", () => {
+    let seed = 20;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let game = 0; game < 20; game++) {
+      let patch: PenroseRhombus[] = [placementSeed()];
+      for (let turn = 0; turn < 20; turn++) {
+        const legal = candidatePlacements(patch).filter((candidate) => candidate.legal);
+        const choice = legal[Math.floor(random() * legal.length)];
+        if (choice === undefined) {
+          break;
+        }
+        patch = [...patch, choice.rhombus];
+      }
+      for (const vertex of tilingVertices(patch)) {
+        expect(isVertexCompletable(cornersAtVertex(patch, vertex))).toBe(true);
+      }
     }
   });
 
